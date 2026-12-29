@@ -4,6 +4,13 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:l="clr-namespace:Sinduk.Core"
              AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver">
+    <UserControl.Resources>
+        <Style x:Key="CellText" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="4,0" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+    </UserControl.Resources>
     <Grid>
         <!-- Empty state -->
         <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -113,14 +120,14 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTextColumn x:Name="PathCol" Header="Path" Binding="{Binding Path}" Width="220" Visibility="Collapsed" />
-                        <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" SortMemberPath="Size" Width="90" />
-                        <DataGridTextColumn Header="Packed" Binding="{Binding PackedText}" SortMemberPath="Packed" Width="90" />
-                        <DataGridTextColumn Header="Ratio" Binding="{Binding RatioText}" SortMemberPath="Packed" Width="64" />
-                        <DataGridTextColumn Header="Modified" Binding="{Binding ModifiedText}" SortMemberPath="Modified" Width="130" />
-                        <DataGridTextColumn Header="CRC" Binding="{Binding Crc}" Width="86" />
-                        <DataGridTextColumn Header="Encrypted" Binding="{Binding LockText}" Width="80" />
-                        <DataGridTextColumn Header="Method" Binding="{Binding Method}" Width="110" />
+                        <DataGridTextColumn x:Name="PathCol" Header="Path" Binding="{Binding Path}" Width="220" Visibility="Collapsed" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" SortMemberPath="Size" Width="90" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Packed" Binding="{Binding PackedText}" SortMemberPath="Packed" Width="90" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Ratio" Binding="{Binding RatioText}" SortMemberPath="Packed" Width="64" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Modified" Binding="{Binding ModifiedText}" SortMemberPath="Modified" Width="130" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="CRC" Binding="{Binding Crc}" Width="86" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Encrypted" Binding="{Binding LockText}" Width="80" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Method" Binding="{Binding Method}" Width="110" ElementStyle="{StaticResource CellText}" />
                     </DataGrid.Columns>
                 </DataGrid>
 

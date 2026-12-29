@@ -8,9 +8,9 @@ public partial class OptionsPanel : UserControl
 {
     public static readonly (string key, string label)[] Formats =
     {
-        ("7z", "7z — best compression"), ("zip", "ZIP — works everywhere"), ("tar", "TAR — no compression"),
+        ("7z", "7z (best)"), ("zip", "ZIP (universal)"), ("tar", "TAR"),
         ("tar.gz", "TAR.GZ"), ("tar.bz2", "TAR.BZ2"), ("tar.xz", "TAR.XZ"),
-        ("gz", "GZ — single file"), ("bz2", "BZ2 — single file"), ("xz", "XZ — single file"), ("wim", "WIM — Windows image"),
+        ("gz", "GZ (one file)"), ("bz2", "BZ2 (one file)"), ("xz", "XZ (one file)"), ("wim", "WIM"),
     };
     static readonly (int, string)[] Levels = { (0, "Store (no compression)"), (1, "Fastest"), (3, "Fast"), (5, "Normal"), (7, "Maximum"), (9, "Ultra") };
     static readonly string[] Dicts = { "", "64k", "1m", "4m", "16m", "32m", "64m", "128m", "256m", "512m", "1536m" };

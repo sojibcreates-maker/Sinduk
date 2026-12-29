@@ -246,6 +246,8 @@ public static class SevenZip
         if (info.Entries.Count == 0 && info.Props.Count > 0 && (info.Type is "gzip" or "xz" or "bzip2" or "lzma"))
             info.Entries.Add(new ArchiveEntry { Path = Path.GetFileNameWithoutExtension(archive), Name = Path.GetFileNameWithoutExtension(archive) });
 
+        // In solid archives only the first file of each block carries the packed size; per-file values are meaningless.
+        if (info.Solid) foreach (var e in info.Entries) e.Packed = 0;
         foreach (var e in info.Entries)
         {
             if (e.IsFolder) info.FolderCount++;

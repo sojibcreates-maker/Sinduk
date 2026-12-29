@@ -136,12 +136,12 @@ public partial class CreateView : UserControl
     void LoadProfiles()
     {
         ProfileBox.Items.Clear();
-        ProfileBox.Items.Add(new ComboBoxItem { Content = "Defaults (from Settings)", Tag = null });
+        ProfileBox.Items.Add(new ComboBoxItem { Content = "Defaults", Tag = null });
         foreach (var p in Settings.Current.Profiles) ProfileBox.Items.Add(new ComboBoxItem { Content = p.Name, Tag = p });
-        ProfileBox.Items.Add(new ComboBoxItem { Content = "Built-in: Fast ZIP", Tag = new CompressProfile { Name = "Fast ZIP", Options = new CompressOptions { Format = "zip", Level = 1 } } });
-        ProfileBox.Items.Add(new ComboBoxItem { Content = "Built-in: Ultra 7z", Tag = new CompressProfile { Name = "Ultra 7z", Options = new CompressOptions { Format = "7z", Level = 9, Dictionary = "256m", Solid = true } } });
-        ProfileBox.Items.Add(new ComboBoxItem { Content = "Built-in: Secure 7z (encrypted)", Tag = new CompressProfile { Name = "Secure 7z", Options = new CompressOptions { Format = "7z", Level = 7, EncryptNames = true } } });
-        ProfileBox.Items.Add(new ComboBoxItem { Content = "Built-in: Email split (25 MB ZIP)", Tag = new CompressProfile { Name = "Email split", Options = new CompressOptions { Format = "zip", Level = 5, VolumeSize = "24m" } } });
+        ProfileBox.Items.Add(new ComboBoxItem { Content = "Fast ZIP", Tag = new CompressProfile { Name = "Fast ZIP", Options = new CompressOptions { Format = "zip", Level = 1 } } });
+        ProfileBox.Items.Add(new ComboBoxItem { Content = "Ultra 7z", Tag = new CompressProfile { Name = "Ultra 7z", Options = new CompressOptions { Format = "7z", Level = 9, Dictionary = "256m", Solid = true } } });
+        ProfileBox.Items.Add(new ComboBoxItem { Content = "Secure 7z", Tag = new CompressProfile { Name = "Secure 7z", Options = new CompressOptions { Format = "7z", Level = 7, EncryptNames = true } } });
+        ProfileBox.Items.Add(new ComboBoxItem { Content = "E-mail split (24 MB ZIP)", Tag = new CompressProfile { Name = "Email split", Options = new CompressOptions { Format = "zip", Level = 5, VolumeSize = "24m" } } });
         ProfileBox.SelectedIndex = 0;
     }
 

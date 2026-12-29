@@ -19,17 +19,15 @@
                 <StackPanel Grid.Column="0">
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                    <ui:Button Content="{l:Tr 'Add files'}" Click="AddFiles_Click" Margin="0,0,6,0" Padding="10,5">
-                                        <ui:Button.Icon><ui:SymbolIcon Symbol="DocumentAdd24" /></ui:Button.Icon>
-                                    </ui:Button>
-                                    <ui:Button Content="{l:Tr 'Add folder'}" Click="AddFolder_Click" Padding="10,5">
-                                        <ui:Button.Icon><ui:SymbolIcon Symbol="FolderAdd24" /></ui:Button.Icon>
-                                    </ui:Button>
-                                </StackPanel>
-                                <TextBlock Text="{l:Tr 'Files and folders'}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" Margin="0" />
-                            </DockPanel>
+                            <TextBlock Text="{l:Tr 'Files and folders'}" Style="{StaticResource SectionTitle}" />
+                            <StackPanel Orientation="Horizontal">
+                                <ui:Button Content="{l:Tr 'Add files'}" Click="AddFiles_Click" Margin="0,0,6,0" Padding="10,5">
+                                    <ui:Button.Icon><ui:SymbolIcon Symbol="DocumentAdd24" /></ui:Button.Icon>
+                                </ui:Button>
+                                <ui:Button Content="{l:Tr 'Add folder'}" Click="AddFolder_Click" Padding="10,5">
+                                    <ui:Button.Icon><ui:SymbolIcon Symbol="FolderAdd24" /></ui:Button.Icon>
+                                </ui:Button>
+                            </StackPanel>
                             <Grid Margin="0,12,0,0" MinHeight="190">
                                 <ListBox x:Name="FilesList" SelectionMode="Extended" MaxHeight="320" KeyDown="FilesList_KeyDown"
                                          VirtualizingPanel.IsVirtualizing="True" Background="Transparent" BorderThickness="0">

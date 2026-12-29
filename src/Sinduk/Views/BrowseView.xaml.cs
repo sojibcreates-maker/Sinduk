@@ -338,6 +338,17 @@ public partial class BrowseView : UserControl
         finally { Mouse.OverrideCursor = null; _dragging = false; }
     }
 
+    /// <summary>Used by the CI screenshot run: select a text file and show the preview pane.</summary>
+    public async Task DemoPreviewAsync()
+    {
+        if (FileGrid.ItemsSource is not IList<ArchiveEntry> items) return;
+        var f = items.FirstOrDefault(x => !x.IsFolder && Format.IsText(x.Name));
+        if (f == null) return;
+        FileGrid.SelectedItem = f;
+        PreviewToggle.IsChecked = true;
+        await Task.Delay(2500);
+    }
+
     // --------------------------------------------------------------- preview
     void PreviewToggle_Changed(object sender, RoutedEventArgs e)
     {

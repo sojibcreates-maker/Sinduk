@@ -123,12 +123,12 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "installer exit $($p.ExitCode)" }
           $exe = "$env:LOCALAPPDATA\Programs\Sinduk\Sinduk.exe"
           if (-not (Test-Path $exe)) { throw "not installed at $exe" }
-          if (-not (Test-Path 'HKCU:\Software\Classes\*\shell\Sinduk')) { throw 'context menu not registered' }
-          Write-Host 'Context menu registered:'; Get-ChildItem 'HKCU:\Software\Classes\*\shell\Sinduk\shell' | ForEach-Object { (Get-ItemProperty $_.PSPath).MUIVerb }
+          if (-not (Test-Path -LiteralPath 'HKCU:\Software\Classes\*\shell\Sinduk')) { throw 'context menu not registered' }
+          Write-Host 'Context menu registered:'; Get-ChildItem -LiteralPath 'HKCU:\Software\Classes\*\shell\Sinduk\shell' | ForEach-Object { (Get-ItemProperty -LiteralPath $_.PSPath).MUIVerb }
           $un = "$env:LOCALAPPDATA\Programs\Sinduk\unins000.exe"
           Start-Process $un -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
           Start-Sleep 3
-          if (Test-Path 'HKCU:\Software\Classes\*\shell\Sinduk') { throw 'context menu not removed on uninstall' }
+          if (Test-Path -LiteralPath 'HKCU:\Software\Classes\*\shell\Sinduk') { throw 'context menu not removed on uninstall' }
 
       - uses: actions/upload-artifact@v4
         with:

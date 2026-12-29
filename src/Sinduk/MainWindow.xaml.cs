@@ -208,11 +208,17 @@ public partial class MainWindow : FluentWindow
         {
             await OpenArchive(sampleArchive);
             await Shot("02-browse");
+            await ((BrowseView)Get("browse")).DemoPreviewAsync();
+            await Shot("02b-browse-preview");
         }
         Navigate("create"); await Shot("03-create");
         Navigate("extract"); await Shot("04-extract");
         Navigate("tools"); await Shot("05-tools");
         Navigate("settings"); await Shot("06-settings");
         Navigate("developer"); await Shot("07-developer");
+        Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Wpf.Ui.Appearance.ApplicationTheme.Dark, WindowBackdropType.None, true);
+        Background = (Brush)Application.Current.Resources["ApplicationBackgroundBrush"];
+        if (sampleArchive != null && File.Exists(sampleArchive)) { Navigate("browse"); await Shot("08-dark-browse"); }
+        Navigate("home"); await Shot("09-dark-home");
     }
 }

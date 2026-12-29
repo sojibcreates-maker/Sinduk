@@ -28,25 +28,25 @@
 
             <TextBlock Text="{l:Tr 'Quick actions'}" Style="{StaticResource SectionTitle}" Margin="0,26,0,10" />
             <UniformGrid Columns="5" Margin="-5,0">
-                <ui:CardAction Margin="5" Click="Open_Click" IsChevronVisible="False">
+                <ui:CardAction Margin="5" Padding="14,12" Click="Open_Click" IsChevronVisible="False">
                     <ui:CardAction.Icon><ui:SymbolIcon Symbol="FolderOpen24" FontSize="22" /></ui:CardAction.Icon>
-                    <TextBlock Text="{l:Tr 'Open archive'}" />
+                    <TextBlock Text="{l:Tr 'Open archive'}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </ui:CardAction>
-                <ui:CardAction Margin="5" Click="Create_Click" IsChevronVisible="False">
+                <ui:CardAction Margin="5" Padding="14,12" Click="Create_Click" IsChevronVisible="False">
                     <ui:CardAction.Icon><ui:SymbolIcon Symbol="Archive24" FontSize="22" /></ui:CardAction.Icon>
-                    <TextBlock Text="{l:Tr 'New archive'}" />
+                    <TextBlock Text="{l:Tr 'New archive'}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </ui:CardAction>
-                <ui:CardAction Margin="5" Click="Extract_Click" IsChevronVisible="False">
+                <ui:CardAction Margin="5" Padding="14,12" Click="Extract_Click" IsChevronVisible="False">
                     <ui:CardAction.Icon><ui:SymbolIcon Symbol="ArrowDownload24" FontSize="22" /></ui:CardAction.Icon>
-                    <TextBlock Text="{l:Tr 'Extract archive'}" />
+                    <TextBlock Text="{l:Tr 'Extract archive'}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </ui:CardAction>
-                <ui:CardAction Margin="5" Click="Test_Click" IsChevronVisible="False">
+                <ui:CardAction Margin="5" Padding="14,12" Click="Test_Click" IsChevronVisible="False">
                     <ui:CardAction.Icon><ui:SymbolIcon Symbol="ShieldCheckmark24" FontSize="22" /></ui:CardAction.Icon>
-                    <TextBlock Text="{l:Tr 'Test archive'}" />
+                    <TextBlock Text="{l:Tr 'Test archive'}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </ui:CardAction>
-                <ui:CardAction Margin="5" Click="Backup_Click" IsChevronVisible="False">
+                <ui:CardAction Margin="5" Padding="14,12" Click="Backup_Click" IsChevronVisible="False">
                     <ui:CardAction.Icon><ui:SymbolIcon Symbol="History24" FontSize="22" /></ui:CardAction.Icon>
-                    <TextBlock Text="{l:Tr 'Quick backup'}" />
+                    <TextBlock Text="{l:Tr 'Quick backup'}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </ui:CardAction>
             </UniformGrid>
 
