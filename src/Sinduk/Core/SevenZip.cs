@@ -135,7 +135,7 @@ public static class SevenZip
                     char c = buf[i];
                     if (c == '\r' || c == '\n' || c == '\b')
                     {
-                        if (seg.Length > 0) { Handle(seg.ToString(), c == '\n'); seg.Clear(); }
+                        if (seg.Length > 0) { Handle(seg.ToString(), c != '\b'); seg.Clear(); }
                         if (c == '\n' && captureOutput) outSb.Append('\n');
                     }
                     else seg.Append(c);
