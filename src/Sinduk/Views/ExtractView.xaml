@@ -1,0 +1,75 @@
+<UserControl x:Class="Sinduk.Views.ExtractView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:l="clr-namespace:Sinduk.Core"
+             AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="Root" Margin="32,26,32,26" MaxWidth="860" HorizontalAlignment="Left">
+            <TextBlock Text="{l:Tr 'Extract archive'}" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Unpack RAR, RAR5, ZIP, 7z, TAR, GZ, BZ2, XZ, ISO, CAB, WIM, LZH, ARJ, DMG, VHD and more. Multi-volume sets are joined automatically — just pick the first part." Style="{StaticResource PageSubtitle}" />
+
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock Text="Archive" Style="{StaticResource SectionTitle}" />
+                    <DockPanel>
+                        <ui:Button DockPanel.Dock="Right" Content="{l:Tr Browse…}" Click="PickArchive_Click" Margin="8,0,0,0" />
+                        <ui:TextBox x:Name="ArchiveBox" PlaceholderText="Choose or drop an archive" LostFocus="ArchiveBox_LostFocus" />
+                    </DockPanel>
+                    <TextBlock x:Name="ArchiveSummary" Style="{StaticResource Muted}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock Text="{l:Tr 'Extract to'}" Style="{StaticResource SectionTitle}" />
+                    <DockPanel>
+                        <ui:Button DockPanel.Dock="Right" Content="{l:Tr Browse…}" Click="PickDest_Click" Margin="8,0,0,0" />
+                        <ui:TextBox x:Name="DestBox" PlaceholderText="Destination folder" />
+                    </DockPanel>
+                    <WrapPanel Margin="0,10,0,0">
+                        <RadioButton x:Name="ModeNamed" Content="Into “name\” folder" GroupName="dest" IsChecked="True" Margin="0,0,18,0" Checked="Mode_Changed" />
+                        <RadioButton x:Name="ModeHere" Content="Next to the archive" GroupName="dest" Margin="0,0,18,0" Checked="Mode_Changed" />
+                        <RadioButton x:Name="ModeCustom" Content="Custom folder" GroupName="dest" Checked="Mode_Changed" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock Text="Options" Style="{StaticResource SectionTitle}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="14" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="When files already exist" Style="{StaticResource Label}" Margin="0,0,0,4" />
+                            <ComboBox x:Name="OverwriteBox">
+                                <ComboBoxItem Content="Ask me" Tag="Ask" />
+                                <ComboBoxItem Content="Overwrite" Tag="Overwrite" />
+                                <ComboBoxItem Content="Skip existing files" Tag="Skip" />
+                                <ComboBoxItem Content="Keep both (rename extracted)" Tag="RenameNew" />
+                                <ComboBoxItem Content="Keep both (rename existing)" Tag="RenameExisting" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="{l:Tr Password}" Style="{StaticResource Label}" Margin="0,0,0,4" />
+                            <ui:PasswordBox x:Name="PwBox" PlaceholderText="Only if the archive is encrypted" />
+                        </StackPanel>
+                    </Grid>
+                    <WrapPanel Margin="0,12,0,0">
+                        <CheckBox x:Name="KeepPathsBox" Content="{l:Tr 'Keep folder paths'}" Margin="0,0,18,6" />
+                        <CheckBox x:Name="OpenAfterBox" Content="Open folder when done" Margin="0,0,18,6" />
+                        <CheckBox x:Name="DeleteAfterBox" Content="Delete archive after successful extraction" Margin="0,0,18,6" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <ui:Button x:Name="CancelBtn" Content="{l:Tr Cancel}" Visibility="Collapsed" Click="Cancel_Click" Margin="0,0,8,0" MinWidth="110" />
+                <ui:Button Content="Open in Browse" Click="BrowseIt_Click" Margin="0,0,8,0" x:Name="BrowseBtn" />
+                <ui:Button x:Name="ExtractBtn" Content="{l:Tr Extract}" Appearance="Primary" MinWidth="150" Padding="16,8" Click="Extract_Click">
+                    <ui:Button.Icon><ui:SymbolIcon Symbol="ArrowDownload24" /></ui:Button.Icon>
+                </ui:Button>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

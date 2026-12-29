@@ -1,0 +1,209 @@
+<UserControl x:Class="Sinduk.Views.ToolsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:l="clr-namespace:Sinduk.Core">
+    <Grid Margin="32,26,32,20">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <StackPanel>
+            <TextBlock Text="{l:Tr Tools}" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Test, repair, convert, search inside archives, benchmark your PC and back up folders." Style="{StaticResource PageSubtitle}" />
+        </StackPanel>
+        <WrapPanel Grid.Row="1" Margin="0,0,0,14">
+            <RadioButton x:Name="TabTest" Style="{StaticResource TabButton}" GroupName="tools" Tag="test" Checked="Tab_Checked" Content="{l:Tr Test}" />
+            <RadioButton x:Name="TabRepair" Style="{StaticResource TabButton}" GroupName="tools" Tag="repair" Checked="Tab_Checked" Content="{l:Tr Repair}" />
+            <RadioButton x:Name="TabConvert" Style="{StaticResource TabButton}" GroupName="tools" Tag="convert" Checked="Tab_Checked" Content="{l:Tr Convert}" />
+            <RadioButton x:Name="TabFind" Style="{StaticResource TabButton}" GroupName="tools" Tag="find" Checked="Tab_Checked" Content="{l:Tr Find}" />
+            <RadioButton x:Name="TabBench" Style="{StaticResource TabButton}" GroupName="tools" Tag="benchmark" Checked="Tab_Checked" Content="{l:Tr Benchmark}" />
+            <RadioButton x:Name="TabBackup" Style="{StaticResource TabButton}" GroupName="tools" Tag="backup" Checked="Tab_Checked" Content="{l:Tr Backup}" />
+        </WrapPanel>
+
+        <Grid Grid.Row="2">
+            <!-- TEST -->
+            <DockPanel x:Name="PageTest">
+                <Border DockPanel.Dock="Top" Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock Text="Test archive integrity" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="Checks every file's CRC without writing anything to disk. Add one or many archives." Style="{StaticResource Muted}" Margin="0,0,0,10" />
+                        <StackPanel Orientation="Horizontal">
+                            <ui:Button Content="Add archives…" Click="TestAdd_Click" Margin="0,0,8,0"><ui:Button.Icon><ui:SymbolIcon Symbol="Add24" /></ui:Button.Icon></ui:Button>
+                            <ui:Button Content="Test all" Appearance="Primary" Click="TestRun_Click"><ui:Button.Icon><ui:SymbolIcon Symbol="ShieldCheckmark24" /></ui:Button.Icon></ui:Button>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <DataGrid x:Name="TestGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="None" AllowDrop="True" Drop="TestGrid_Drop" Background="Transparent">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Archive" Binding="{Binding Name}" Width="*" />
+                        <DataGridTextColumn Header="Result" Binding="{Binding Result}" Width="2*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+
+            <!-- REPAIR -->
+            <StackPanel x:Name="PageRepair" Visibility="Collapsed">
+                <Border Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock Text="Repair (recover) a damaged archive" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Style="{StaticResource Muted}" Text="Sinduk reads every file it still can from the damaged archive (CRC errors and truncated data are skipped) and rebuilds a clean archive named “name_repaired”. ZIP archives are rebuilt as ZIP; other formats become 7z. Files that are physically lost cannot be brought back — that needs recovery records, which only RAR has." />
+                        <DockPanel Margin="0,12,0,0">
+                            <ui:Button DockPanel.Dock="Right" Content="{l:Tr Browse…}" Click="RepairPick_Click" Margin="8,0,0,0" />
+                            <ui:TextBox x:Name="RepairBox" PlaceholderText="Damaged archive" />
+                        </DockPanel>
+                        <ui:Button Content="Recover files" Appearance="Primary" Margin="0,12,0,0" Click="Repair_Click"><ui:Button.Icon><ui:SymbolIcon Symbol="Wrench24" /></ui:Button.Icon></ui:Button>
+                        <TextBlock x:Name="RepairResult" Style="{StaticResource Muted}" Margin="0,10,0,0" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- CONVERT -->
+            <StackPanel x:Name="PageConvert" Visibility="Collapsed">
+                <Border Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock Text="Convert archives to another format" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Style="{StaticResource Muted}" Text="RAR, ZIP, 7z, TAR, ISO… → 7z, ZIP, TAR, TAR.GZ or TAR.XZ. The new archive is saved next to the original." />
+                        <DockPanel Margin="0,12,0,0">
+                            <ui:Button DockPanel.Dock="Right" Content="{l:Tr Browse…}" Click="ConvertPick_Click" Margin="8,0,0,0" />
+                            <ui:TextBox x:Name="ConvertBox" PlaceholderText="Archive(s) to convert — separate several with ;" />
+                        </DockPanel>
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="New format" Style="{StaticResource Label}" Margin="0,0,0,4" />
+                                <ComboBox x:Name="ConvertFormat" SelectedIndex="0">
+                                    <ComboBoxItem Content="7z" /><ComboBoxItem Content="zip" /><ComboBoxItem Content="tar" /><ComboBoxItem Content="tar.gz" /><ComboBoxItem Content="tar.xz" />
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="{l:Tr 'Compression level'}" Style="{StaticResource Label}" Margin="0,0,0,4" />
+                                <ComboBox x:Name="ConvertLevel" SelectedIndex="2">
+                                    <ComboBoxItem Content="Fastest" Tag="1" /><ComboBoxItem Content="Fast" Tag="3" /><ComboBoxItem Content="Normal" Tag="5" /><ComboBoxItem Content="Maximum" Tag="7" /><ComboBoxItem Content="Ultra" Tag="9" />
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="New password (optional)" Style="{StaticResource Label}" Margin="0,0,0,4" />
+                                <ui:PasswordBox x:Name="ConvertPw" />
+                            </StackPanel>
+                        </Grid>
+                        <CheckBox x:Name="ConvertDelete" Content="Delete the original after a successful conversion" Margin="0,12,0,0" />
+                        <ui:Button Content="{l:Tr Convert}" Appearance="Primary" Margin="0,12,0,0" Click="Convert_Click"><ui:Button.Icon><ui:SymbolIcon Symbol="ArrowSync24" /></ui:Button.Icon></ui:Button>
+                        <TextBlock x:Name="ConvertResult" Style="{StaticResource Muted}" Margin="0,10,0,0" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- FIND -->
+            <DockPanel x:Name="PageFind" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top" Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock Text="Find files inside archives" Style="{StaticResource SectionTitle}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="10" /><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <DockPanel>
+                                <ui:Button DockPanel.Dock="Right" Content="…" Click="FindPick_Click" Margin="6,0,0,0" />
+                                <ui:TextBox x:Name="FindFolder" PlaceholderText="Folder to search" />
+                            </DockPanel>
+                            <ui:TextBox x:Name="FindNameBox" Grid.Column="2" PlaceholderText="File name, e.g. *.pdf or report" />
+                            <ui:TextBox x:Name="FindMask" Grid.Column="4" Text="*.zip;*.7z;*.rar;*.tar;*.gz;*.iso" ToolTip="Which archives to look in" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <CheckBox x:Name="FindRecursive" Content="Include subfolders" IsChecked="True" Margin="0,0,16,0" />
+                            <ui:Button x:Name="FindBtn" Content="{l:Tr Find}" Appearance="Primary" Click="Find_Click"><ui:Button.Icon><ui:SymbolIcon Symbol="Search24" /></ui:Button.Icon></ui:Button>
+                            <TextBlock x:Name="FindStatus" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="14,0,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <DataGrid x:Name="FindGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="None"
+                          EnableRowVirtualization="True" MouseDoubleClick="FindGrid_DoubleClick" Background="Transparent">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="File" Binding="{Binding Path}" Width="2*" />
+                        <DataGridTextColumn Header="Archive" Binding="{Binding ArchiveName}" Width="*" />
+                        <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" SortMemberPath="Size" Width="90" />
+                        <DataGridTextColumn Header="Modified" Binding="{Binding ModifiedText}" Width="130" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+
+            <!-- BENCHMARK -->
+            <DockPanel x:Name="PageBench" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top" Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock Text="7-Zip benchmark" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Style="{StaticResource Muted}" Text="Measures LZMA compression and decompression speed of this PC (MIPS rating). Higher is faster." />
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <TextBlock Text="Threads" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ComboBox x:Name="BenchThreads" Width="120" Margin="0,0,16,0" />
+                            <TextBlock Text="Dictionary" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ComboBox x:Name="BenchDict" Width="120" Margin="0,0,16,0" SelectedIndex="2">
+                                <ComboBoxItem Content="16 MB" Tag="24" /><ComboBoxItem Content="32 MB" Tag="25" /><ComboBoxItem Content="Auto" Tag="" /><ComboBoxItem Content="64 MB" Tag="26" />
+                            </ComboBox>
+                            <ui:Button x:Name="BenchBtn" Content="{l:Tr Start}" Appearance="Primary" Click="Bench_Click"><ui:Button.Icon><ui:SymbolIcon Symbol="Play24" /></ui:Button.Icon></ui:Button>
+                        </StackPanel>
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <StackPanel><TextBlock Text="Compressing" Style="{StaticResource Muted}" /><TextBlock x:Name="BenchComp" Text="—" FontSize="22" /></StackPanel>
+                            <StackPanel Grid.Column="1"><TextBlock Text="Decompressing" Style="{StaticResource Muted}" /><TextBlock x:Name="BenchDecomp" Text="—" FontSize="22" /></StackPanel>
+                            <StackPanel Grid.Column="2"><TextBlock Text="Total rating" Style="{StaticResource Muted}" /><TextBlock x:Name="BenchTotal" Text="—" FontSize="22" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" /></StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <TextBox x:Name="BenchLog" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap" />
+            </DockPanel>
+
+            <!-- BACKUP -->
+            <ScrollViewer x:Name="PageBackup" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <TextBlock Text="Quick backup" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Style="{StaticResource Muted}" Text="Packs a folder into a dated archive (e.g. Documents_2026-12-29_1830.7z) and keeps only the newest copies." />
+                            <TextBlock Text="Folder to back up" Style="{StaticResource Label}" />
+                            <DockPanel>
+                                <ui:Button DockPanel.Dock="Right" Content="{l:Tr Browse…}" Click="BackupSrc_Click" Margin="8,0,0,0" />
+                                <ui:TextBox x:Name="BackupSrc" />
+                            </DockPanel>
+                            <TextBlock Text="Save backups to" Style="{StaticResource Label}" />
+                            <DockPanel>
+                                <ui:Button DockPanel.Dock="Right" Content="{l:Tr Browse…}" Click="BackupDst_Click" Margin="8,0,0,0" />
+                                <ui:TextBox x:Name="BackupDst" />
+                            </DockPanel>
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{l:Tr Format}" Style="{StaticResource Label}" />
+                                    <ComboBox x:Name="BackupFormat" SelectedIndex="0"><ComboBoxItem Content="7z" /><ComboBoxItem Content="zip" /></ComboBox>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Keep newest" Style="{StaticResource Label}" />
+                                    <ComboBox x:Name="BackupKeep">
+                                        <ComboBoxItem Content="3" Tag="3" /><ComboBoxItem Content="5" Tag="5" /><ComboBoxItem Content="10" Tag="10" /><ComboBoxItem Content="30" Tag="30" /><ComboBoxItem Content="All" Tag="0" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="{l:Tr Password}" Style="{StaticResource Label}" />
+                                    <ui:PasswordBox x:Name="BackupPw" PlaceholderText="Optional" />
+                                </StackPanel>
+                            </Grid>
+                            <ui:Button Content="Back up now" Appearance="Primary" Margin="0,14,0,0" Click="Backup_Click"><ui:Button.Icon><ui:SymbolIcon Symbol="History24" /></ui:Button.Icon></ui:Button>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <TextBlock Text="Existing backups" Style="{StaticResource SectionTitle}" />
+                            <ItemsControl x:Name="BackupList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,3">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Item2}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="{Binding Item1}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="BackupNone" Text="No backups yet." Style="{StaticResource Muted}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

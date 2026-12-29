@@ -1,0 +1,147 @@
+name: Build Sinduk
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Get-Content version.txt -Raw).Trim()
+          if ($env:GITHUB_REF -like 'refs/tags/v*') { $v = $env:GITHUB_REF_NAME.TrimStart('v') }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $v"
+
+      - name: Fetch 7-Zip engine (7z.exe + 7z.dll + 7z.sfx, LGPL)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest -Uri https://www.7-zip.org/a/7z2501-x64.exe -OutFile 7zsetup.exe
+          & "C:\Program Files\7-Zip\7z.exe" x 7zsetup.exe -oengine-full -y | Out-Null
+          New-Item -ItemType Directory -Force engine | Out-Null
+          foreach ($f in '7z.exe','7z.dll','7z.sfx','7zCon.sfx','License.txt','readme.txt') {
+            if (Test-Path "engine-full\$f") { Copy-Item "engine-full\$f" engine\ }
+            elseif (Test-Path "C:\Program Files\7-Zip\$f") { Copy-Item "C:\Program Files\7-Zip\$f" engine\ }
+          }
+          Get-ChildItem engine | Format-Table Name, Length
+          if (-not (Test-Path engine\7z.exe) -or -not (Test-Path engine\7z.dll)) { throw '7-Zip engine missing' }
+          & engine\7z.exe i | Select-String -Pattern 'Formats:' -Context 0,3
+
+      - name: Publish (self-contained x64, ReadyToRun)
+        shell: pwsh
+        run: |
+          dotnet publish src/Sinduk/Sinduk.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishReadyToRun=true -p:Version=${{ steps.ver.outputs.version }} -o publish
+          Copy-Item LICENSE publish\LICENSE.txt
+          Copy-Item THIRD-PARTY-NOTICES.md publish\THIRD-PARTY-NOTICES.txt
+          if (-not (Test-Path publish\7z\7z.dll)) { throw 'engine not copied to publish\7z' }
+
+      - name: Engine self-test (create/list/test/extract/encrypt/rename/delete/volumes/SFX)
+        shell: pwsh
+        run: |
+          $log = "$env:RUNNER_TEMP\selftest.log"
+          $p = Start-Process publish\Sinduk.exe -ArgumentList '--selftest', "`"$log`"" -PassThru -Wait
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.ExitCode -ne 0) { throw "Self-test failed with exit code $($p.ExitCode)" }
+
+      - name: CLI smoke test (quick add + extract here)
+        shell: pwsh
+        run: |
+          $d = "$env:RUNNER_TEMP\cli"; New-Item -ItemType Directory -Force "$d\Photos" | Out-Null
+          Set-Content "$d\Photos\a.txt" ("hello " * 500)
+          $p = Start-Process publish\Sinduk.exe -ArgumentList 'a','--fmt','zip',"`"$d\Photos`"" -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'quick add timed out' }
+          if (-not (Test-Path "$d\Photos.zip")) { throw 'Photos.zip was not created' }
+          Write-Host "Photos.zip created: $((Get-Item "$d\Photos.zip").Length) bytes"
+
+      - name: Screenshots
+        shell: pwsh
+        run: |
+          $shots = "$env:GITHUB_WORKSPACE\screenshots"
+          New-Item -ItemType Directory -Force $shots | Out-Null
+          $sample = "$env:RUNNER_TEMP\Project Files.7z"
+          & publish\7z\7z.exe a $sample "$env:GITHUB_WORKSPACE\src" "$env:GITHUB_WORKSPACE\README.md" "$env:GITHUB_WORKSPACE\installer" -mx=5 | Out-Null
+          $p = Start-Process publish\Sinduk.exe -ArgumentList '--screenshot', "`"$shots`"", "`"$sample`"" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Warning 'screenshot run timed out' }
+          # live desktop capture of the running app as well
+          $p2 = Start-Process publish\Sinduk.exe -ArgumentList 'open', "`"$sample`"" -PassThru
+          Start-Sleep -Seconds 10
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$shots\00-desktop.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
+          Stop-Process -Id $p2.Id -Force -ErrorAction SilentlyContinue
+          Get-ChildItem $shots | Format-Table Name, Length
+          $err = "$env:APPDATA\Sinduk\error.log"
+          if (Test-Path $err) { Write-Warning 'error.log:'; Get-Content $err }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots
+
+      - name: Package portable ZIP + Inno Setup installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v = '${{ steps.ver.outputs.version }}'
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          Set-Content publish\portable.txt 'Portable mode: Sinduk keeps its settings in %AppData%\Sinduk. Run Sinduk.exe; use Settings > Integration to add the Explorer menu.'
+          Compress-Archive -Path publish\* -DestinationPath "artifacts\Sinduk-$v-portable-x64.zip" -CompressionLevel Optimal
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVer=$v "/DSrcDir=$PWD\publish" "/DOutDir=$PWD\artifacts" installer\Sinduk.iss
+          if ($LASTEXITCODE -ne 0) { throw 'ISCC failed' }
+          Get-ChildItem artifacts | ForEach-Object { "{0}  {1:N0} bytes  SHA256 {2}" -f $_.Name, $_.Length, (Get-FileHash $_.FullName).Hash } | Tee-Object artifacts\SHA256SUMS.txt
+
+      - name: Installer smoke test (silent install, run, uninstall)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem artifacts\*-setup.exe | Select-Object -First 1
+          $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/TASKS=contextmenu' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "installer exit $($p.ExitCode)" }
+          $exe = "$env:LOCALAPPDATA\Programs\Sinduk\Sinduk.exe"
+          if (-not (Test-Path $exe)) { throw "not installed at $exe" }
+          if (-not (Test-Path 'HKCU:\Software\Classes\*\shell\Sinduk')) { throw 'context menu not registered' }
+          Write-Host 'Context menu registered:'; Get-ChildItem 'HKCU:\Software\Classes\*\shell\Sinduk\shell' | ForEach-Object { (Get-ItemProperty $_.PSPath).MUIVerb }
+          $un = "$env:LOCALAPPDATA\Programs\Sinduk\unins000.exe"
+          Start-Process $un -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 3
+          if (Test-Path 'HKCU:\Software\Classes\*\shell\Sinduk') { throw 'context menu not removed on uninstall' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sinduk-${{ steps.ver.outputs.version }}
+          path: artifacts
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Sinduk Archiver ${{ steps.ver.outputs.version }}
+          body_path: docs/release-notes.md
+          files: |
+            artifacts/Sinduk-${{ steps.ver.outputs.version }}-setup.exe
+            artifacts/Sinduk-${{ steps.ver.outputs.version }}-portable-x64.zip
+            artifacts/SHA256SUMS.txt

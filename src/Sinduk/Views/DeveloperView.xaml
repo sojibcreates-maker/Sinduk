@@ -1,0 +1,82 @@
+<UserControl x:Class="Sinduk.Views.DeveloperView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:l="clr-namespace:Sinduk.Core">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32,26,32,26" MaxWidth="900" HorizontalAlignment="Left">
+            <TextBlock Text="{l:Tr Developer}" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Sinduk is free and open source. If it saves you time, a small donation keeps it going." Style="{StaticResource PageSubtitle}" />
+
+            <Border Style="{StaticResource Panel}" Padding="22">
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="76" Height="76" CornerRadius="38" Background="{DynamicResource AccentFillColorDefaultBrush}" Margin="0,0,18,0">
+                        <TextBlock Text="SH" FontSize="28" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Md Sojib Hossain" FontSize="22" FontWeight="{DynamicResource StrongWeight}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="Developer of Sinduk Archiver" Style="{StaticResource Muted}" />
+                        <TextBlock x:Name="VersionText" Style="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <TextBlock Text="Connect" Style="{StaticResource SectionTitle}" Margin="0,8,0,10" />
+            <UniformGrid Columns="3" Margin="-5,0">
+                <ui:CardAction Margin="5" Click="Link_Click" Tag="https://facebook.com/hossain.sojibs">
+                    <ui:CardAction.Icon><ui:SymbolIcon Symbol="People24" FontSize="22" /></ui:CardAction.Icon>
+                    <StackPanel><TextBlock Text="Facebook" /><TextBlock Text="hossain.sojibs" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
+                </ui:CardAction>
+                <ui:CardAction Margin="5" Click="Link_Click" Tag="https://github.com/sojibcreates-maker">
+                    <ui:CardAction.Icon><ui:SymbolIcon Symbol="Code24" FontSize="22" /></ui:CardAction.Icon>
+                    <StackPanel><TextBlock Text="GitHub" /><TextBlock Text="sojibcreates-maker" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
+                </ui:CardAction>
+                <ui:CardAction Margin="5" Click="Link_Click" Tag="https://sojib.is-a.dev">
+                    <ui:CardAction.Icon><ui:SymbolIcon Symbol="Globe24" FontSize="22" /></ui:CardAction.Icon>
+                    <StackPanel><TextBlock Text="{l:Tr Website}" /><TextBlock Text="sojib.is-a.dev" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
+                </ui:CardAction>
+                <ui:CardAction Margin="5" Click="Link_Click" Tag="mailto:sojibnothing3a@gmail.com?subject=Sinduk%20Archiver">
+                    <ui:CardAction.Icon><ui:SymbolIcon Symbol="Mail24" FontSize="22" /></ui:CardAction.Icon>
+                    <StackPanel><TextBlock Text="{l:Tr Email}" /><TextBlock Text="sojibnothing3a@gmail.com" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
+                </ui:CardAction>
+                <ui:CardAction Margin="5" Click="Link_Click" Tag="https://github.com/sojibcreates-maker/Sinduk/issues/new">
+                    <ui:CardAction.Icon><ui:SymbolIcon Symbol="Bug24" FontSize="22" /></ui:CardAction.Icon>
+                    <StackPanel><TextBlock Text="{l:Tr 'Report a bug'}" /><TextBlock Text="GitHub issues" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
+                </ui:CardAction>
+                <ui:CardAction Margin="5" Click="Link_Click" Tag="https://github.com/sojibcreates-maker/Sinduk">
+                    <ui:CardAction.Icon><ui:SymbolIcon Symbol="Star24" FontSize="22" /></ui:CardAction.Icon>
+                    <StackPanel><TextBlock Text="{l:Tr 'Rate on GitHub'}" /><TextBlock Text="Give Sinduk a ★" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
+                </ui:CardAction>
+            </UniformGrid>
+
+            <TextBlock Text="Support development" Style="{StaticResource SectionTitle}" Margin="0,18,0,10" />
+            <UniformGrid Columns="2" Margin="-5,0">
+                <ui:CardAction Margin="5" Click="Link_Click" Tag="https://ko-fi.com/sojibhossain">
+                    <ui:CardAction.Icon><ui:SymbolIcon Symbol="DrinkCoffee24" FontSize="22" /></ui:CardAction.Icon>
+                    <StackPanel><TextBlock Text="Ko-fi" /><TextBlock Text="Buy me a coffee — ko-fi.com/sojibhossain" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
+                </ui:CardAction>
+                <ui:CardAction Margin="5" Click="Link_Click" Tag="https://supportkori.com/sojib">
+                    <ui:CardAction.Icon><ui:SymbolIcon Symbol="Heart24" FontSize="22" /></ui:CardAction.Icon>
+                    <StackPanel><TextBlock Text="SupportKori" /><TextBlock Text="Donate from Bangladesh — supportkori.com/sojib" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
+                </ui:CardAction>
+            </UniformGrid>
+
+            <Border Style="{StaticResource Panel}" Margin="0,18,0,0">
+                <StackPanel>
+                    <TextBlock Text="About" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap">
+                        Sinduk (সিন্দুক, “treasure chest”) is licensed under the MIT License.
+                        Archive engine: 7-Zip by Igor Pavlov (7z.exe / 7z.dll), GNU LGPL with unRAR restriction — see 7z\License.txt.
+                        RAR archives can be opened and extracted; creating RAR is not possible because the format is proprietary.
+                        UI: WPF-UI (MIT). Bangla font: Tiro Bangla (SIL OFL 1.1).
+                    </TextBlock>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <ui:Button Content="{l:Tr 'Check for updates'}" Click="Update_Click" Margin="0,0,8,0" />
+                        <ui:Button Content="Licenses" Click="Licenses_Click" Margin="0,0,8,0" />
+                        <ui:Button Content="Release notes" Click="Link_Click" Tag="https://github.com/sojibcreates-maker/Sinduk/releases" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

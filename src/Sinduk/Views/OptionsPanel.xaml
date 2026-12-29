@@ -1,0 +1,58 @@
+<UserControl x:Class="Sinduk.Views.OptionsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:l="clr-namespace:Sinduk.Core">
+    <StackPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition /><ColumnDefinition Width="14" /><ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="{l:Tr Format}" Style="{StaticResource Label}" />
+                <ComboBox x:Name="FormatBox" SelectionChanged="Format_Changed" />
+                <TextBlock Text="{l:Tr Method}" Style="{StaticResource Label}" />
+                <ComboBox x:Name="MethodBox" />
+                <TextBlock Text="{l:Tr 'CPU threads'}" Style="{StaticResource Label}" />
+                <ComboBox x:Name="ThreadsBox" />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="{l:Tr 'Compression level'}" Style="{StaticResource Label}" />
+                <ComboBox x:Name="LevelBox" />
+                <TextBlock Text="{l:Tr 'Dictionary size'}" Style="{StaticResource Label}" />
+                <ComboBox x:Name="DictBox" />
+                <TextBlock Text="{l:Tr 'Split to volumes'}" Style="{StaticResource Label}" x:Name="VolLabel" />
+                <ComboBox x:Name="VolumeBox" IsEditable="True" ToolTip="e.g. 100m, 4g, 700m, 1440k" />
+            </StackPanel>
+        </Grid>
+        <WrapPanel Margin="0,12,0,0">
+            <CheckBox x:Name="SolidBox" Content="{l:Tr 'Solid archive'}" Margin="0,0,18,6" ToolTip="Better compression for many small files (7z only)" />
+            <CheckBox x:Name="SfxBox" Content="{l:Tr 'Self-extracting (.exe)'}" Margin="0,0,18,6" Checked="Sfx_Changed" Unchecked="Sfx_Changed" ToolTip="Creates a 7z archive that unpacks itself on any Windows PC" />
+            <CheckBox x:Name="DeleteBox" Content="{l:Tr 'Delete files after archiving'}" Margin="0,0,18,6" />
+        </WrapPanel>
+
+        <StackPanel x:Name="SecurityPanel">
+            <TextBlock Text="{l:Tr Password}" Style="{StaticResource Label}" />
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                <ui:PasswordBox x:Name="Pw1" PlaceholderText="Password (optional)" />
+                <ui:PasswordBox x:Name="Pw2" Grid.Column="2" PlaceholderText="Repeat password" />
+            </Grid>
+            <WrapPanel Margin="0,8,0,0">
+                <CheckBox x:Name="EncNamesBox" Content="{l:Tr 'Encrypt file names'}" Margin="0,0,18,0" IsChecked="True" />
+                <ComboBox x:Name="ZipEncBox" Width="190" ToolTip="ZIP encryption method">
+                    <ComboBoxItem Content="AES-256 (secure)" Tag="AES256" IsSelected="True" />
+                    <ComboBoxItem Content="ZipCrypto (compatible)" Tag="ZipCrypto" />
+                </ComboBox>
+            </WrapPanel>
+            <TextBlock x:Name="EncNote" Style="{StaticResource Muted}" FontSize="11" Margin="0,6,0,0" />
+        </StackPanel>
+
+        <StackPanel x:Name="ExtraPanel">
+            <TextBlock Text="{l:Tr Exclude}" Style="{StaticResource Label}" />
+            <ui:TextBox x:Name="ExcludeBox" PlaceholderText="*.tmp; *.log; Thumbs.db; node_modules" />
+            <TextBlock x:Name="CommentLabel" Text="{l:Tr Comment}" Style="{StaticResource Label}" />
+            <ui:TextBox x:Name="CommentBox" PlaceholderText="ZIP archive comment (optional)" AcceptsReturn="True" MinHeight="56" TextWrapping="Wrap" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

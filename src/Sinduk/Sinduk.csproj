@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Sinduk</RootNamespace>
+    <AssemblyName>Sinduk</AssemblyName>
+    <ApplicationIcon>Assets\sinduk.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Product>Sinduk Archiver</Product>
+    <Company>Md Sojib Hossain</Company>
+    <Authors>Md Sojib Hossain</Authors>
+    <Copyright>© 2026 Md Sojib Hossain</Copyright>
+    <Description>Sinduk Archiver — modern archive manager for Windows</Description>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <TieredPGO>true</TieredPGO>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CA1416;NU1701</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WPF-UI" Version="3.0.5" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\sinduk.ico" />
+    <Resource Include="Assets\sinduk.png" />
+    <Resource Include="Assets\Fonts\TiroBangla-Regular.ttf" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\engine\**\*" Link="7z\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\engine')" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,108 @@
+<UserControl x:Class="Sinduk.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:v="clr-namespace:Sinduk.Views"
+             xmlns:l="clr-namespace:Sinduk.Core">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32,26,32,26" MaxWidth="900" HorizontalAlignment="Left">
+            <TextBlock Text="{l:Tr Settings}" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Changes are saved automatically." Style="{StaticResource PageSubtitle}" />
+
+            <!-- General -->
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><ui:SymbolIcon Symbol="Settings24" Margin="0,0,10,0" /><TextBlock Text="{l:Tr General}" Style="{StaticResource SectionTitle}" Margin="0" /></StackPanel>
+                    <DockPanel Margin="0,4">
+                        <ComboBox x:Name="LangBox" DockPanel.Dock="Right" Width="200" SelectionChanged="Lang_Changed">
+                            <ComboBoxItem Content="English" Tag="en" />
+                            <ComboBoxItem Content="বাংলা (Bangla)" Tag="bn" />
+                        </ComboBox>
+                        <StackPanel><TextBlock Text="{l:Tr Language}" /><TextBlock Text="Interface language. Bangla uses the Tiro Bangla font." Style="{StaticResource Muted}" FontSize="12" /></StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,10,0,4">
+                        <ui:ToggleSwitch x:Name="ConfirmDelete" DockPanel.Dock="Right" Click="Save_Click" />
+                        <TextBlock Text="Ask before deleting files from an archive" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DockPanel Margin="0,10,0,4">
+                        <ui:Button DockPanel.Dock="Right" Content="Clear recent list" Click="ClearRecent_Click" />
+                        <TextBlock Text="Recent archives on Home" VerticalAlignment="Center" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Compression defaults -->
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4"><ui:SymbolIcon Symbol="Archive24" Margin="0,0,10,0" /><TextBlock Text="{l:Tr 'Compression defaults'}" Style="{StaticResource SectionTitle}" Margin="0" /></StackPanel>
+                    <TextBlock Text="Used by Create, “Add to .zip/.7z” in Explorer and Quick backup." Style="{StaticResource Muted}" FontSize="12" />
+                    <v:OptionsPanel x:Name="Defaults" />
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <ui:Button Content="Save defaults" Appearance="Primary" Click="SaveDefaults_Click" Margin="0,0,8,0" />
+                        <ui:Button Content="Reset" Click="ResetDefaults_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Extraction -->
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><ui:SymbolIcon Symbol="ArrowDownload24" Margin="0,0,10,0" /><TextBlock Text="{l:Tr Extraction}" Style="{StaticResource SectionTitle}" Margin="0" /></StackPanel>
+                    <DockPanel Margin="0,4">
+                        <ComboBox x:Name="OverwriteBox" DockPanel.Dock="Right" Width="240" SelectionChanged="Save_Changed">
+                            <ComboBoxItem Content="Ask me" Tag="Ask" />
+                            <ComboBoxItem Content="Overwrite" Tag="Overwrite" />
+                            <ComboBoxItem Content="Skip existing files" Tag="Skip" />
+                            <ComboBoxItem Content="Keep both (rename extracted)" Tag="RenameNew" />
+                            <ComboBoxItem Content="Keep both (rename existing)" Tag="RenameExisting" />
+                        </ComboBox>
+                        <TextBlock Text="When files already exist" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DockPanel Margin="0,10,0,4"><ui:ToggleSwitch x:Name="KeepPaths" DockPanel.Dock="Right" Click="Save_Click" /><TextBlock Text="Keep folder structure when extracting" VerticalAlignment="Center" /></DockPanel>
+                    <DockPanel Margin="0,10,0,4"><ui:ToggleSwitch x:Name="OpenAfter" DockPanel.Dock="Right" Click="Save_Click" /><TextBlock Text="Open the folder after extracting" VerticalAlignment="Center" /></DockPanel>
+                    <DockPanel Margin="0,10,0,4"><ui:ToggleSwitch x:Name="SmartHere" DockPanel.Dock="Right" Click="Save_Click" />
+                        <StackPanel><TextBlock Text="Smart “Extract here”" /><TextBlock Text="If an archive has many items at its top level, put them in a “name” folder instead of spilling them out." Style="{StaticResource Muted}" FontSize="12" /></StackPanel></DockPanel>
+                    <DockPanel Margin="0,10,0,4"><ui:ToggleSwitch x:Name="DeleteArchive" DockPanel.Dock="Right" Click="Save_Click" /><TextBlock Text="Delete the archive after a fully successful extraction" VerticalAlignment="Center" /></DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Integration -->
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><ui:SymbolIcon Symbol="WindowApps24" Margin="0,0,10,0" /><TextBlock Text="{l:Tr Integration}" Style="{StaticResource SectionTitle}" Margin="0" /></StackPanel>
+                    <DockPanel Margin="0,4"><ui:ToggleSwitch x:Name="CtxMenu" DockPanel.Dock="Right" Click="CtxMenu_Click" />
+                        <StackPanel><TextBlock Text="Explorer context menu" /><TextBlock Text="Right-click › Sinduk: Add to archive, Add to .zip/.7z, Extract here, Extract to “name\”, Test, Open. On Windows 11 it is under “Show more options”." Style="{StaticResource Muted}" FontSize="12" /></StackPanel></DockPanel>
+                    <DockPanel Margin="0,10,0,4"><ui:ToggleSwitch x:Name="Assoc" DockPanel.Dock="Right" Click="Assoc_Click" />
+                        <StackPanel><TextBlock Text="Open archives with Sinduk" /><TextBlock Text="Registers .7z .zip .rar .tar .gz .iso … for Sinduk. Windows may still ask you to confirm the default app once." Style="{StaticResource Muted}" FontSize="12" /></StackPanel></DockPanel>
+                    <ui:Button Content="Open Windows Default apps" Margin="0,10,0,0" Click="DefaultApps_Click"><ui:Button.Icon><ui:SymbolIcon Symbol="Open24" /></ui:Button.Icon></ui:Button>
+                </StackPanel>
+            </Border>
+
+            <!-- Appearance -->
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><ui:SymbolIcon Symbol="Color24" Margin="0,0,10,0" /><TextBlock Text="{l:Tr Appearance}" Style="{StaticResource SectionTitle}" Margin="0" /></StackPanel>
+                    <TextBlock Text="{l:Tr Theme}" Style="{StaticResource Label}" Margin="0,0,0,6" />
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="ThemeLight" Content="{l:Tr Light}" GroupName="theme" Margin="0,0,18,0" Checked="Theme_Checked" Tag="Light" />
+                        <RadioButton x:Name="ThemeDark" Content="{l:Tr Dark}" GroupName="theme" Margin="0,0,18,0" Checked="Theme_Checked" Tag="Dark" />
+                        <RadioButton x:Name="ThemeSystem" Content="Follow Windows" GroupName="theme" Checked="Theme_Checked" Tag="System" />
+                    </StackPanel>
+                    <DockPanel Margin="0,14,0,4"><ui:ToggleSwitch x:Name="MicaSwitch" DockPanel.Dock="Right" Click="Mica_Click" /><TextBlock Text="Mica translucent background (Windows 11)" VerticalAlignment="Center" /></DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Updates -->
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><ui:SymbolIcon Symbol="ArrowSync24" Margin="0,0,10,0" /><TextBlock Text="{l:Tr Updates}" Style="{StaticResource SectionTitle}" Margin="0" /></StackPanel>
+                    <DockPanel Margin="0,4"><ui:ToggleSwitch x:Name="AutoUpdate" DockPanel.Dock="Right" Click="Save_Click" /><TextBlock Text="Check GitHub for a new version once a day" VerticalAlignment="Center" /></DockPanel>
+                    <DockPanel Margin="0,10,0,0">
+                        <ui:Button DockPanel.Dock="Right" Content="{l:Tr 'Check for updates'}" Appearance="Primary" Click="CheckUpdates_Click" />
+                        <TextBlock x:Name="VersionText" VerticalAlignment="Center" Style="{StaticResource Muted}" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
