@@ -34,6 +34,7 @@ public static class SelfTest
                 var (info, lr) = await SevenZip.ListAsync(arc);
                 bool listed = info != null && (fmt.StartsWith("tar.") ? info.Entries.Count >= 1 : info.Entries.Any(e => e.Path.EndsWith("notes.md")) && !info.Entries.Any(e => e.Name == "skip.tmp"));
                 Check($"list {fmt}", listed, info == null ? lr.Message : $"{info.Entries.Count} entries, type {info.Type}");
+                if (!listed) log.AppendLine(lr.Output.Length > 2000 ? lr.Output[..2000] : lr.Output);
                 var t = await SevenZip.TestAsync(arc, null, null, null);
                 Check($"test {fmt}", t.ExitCode == 0, t.Message);
             }

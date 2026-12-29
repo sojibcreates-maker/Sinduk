@@ -99,8 +99,13 @@ public static class SevenZip
             StandardErrorEncoding = Encoding.UTF8,
             WorkingDirectory = workDir ?? Environment.CurrentDirectory,
         };
-        foreach (var a in args) psi.ArgumentList.Add(a);
-        psi.ArgumentList.Add("-sccUTF-8");
+        // switches must come before "--"; the console charset switch goes right after the command
+        bool first = true;
+        foreach (var a in args)
+        {
+            psi.ArgumentList.Add(a);
+            if (first) { psi.ArgumentList.Add("-sccUTF-8"); first = false; }
+        }
 
         var proc = new Process { StartInfo = psi };
         var outSb = new StringBuilder();
