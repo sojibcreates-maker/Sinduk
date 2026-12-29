@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    paths-ignore: ['android/**', 'docs/screenshots/android/**']
   pull_request:
+    paths-ignore: ['android/**']
   workflow_dispatch:
 
 permissions:

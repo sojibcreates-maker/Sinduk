@@ -12,6 +12,28 @@ A modern, fast and free archive manager for Windows 11 — a cleaner alternative
 <img src="docs/screenshots/create.png" width="49%" alt="Create archive"> <img src="docs/screenshots/dark.png" width="49%" alt="Dark theme">
 </p>
 
+
+## 📱 Sinduk for Android
+
+The same archiver for phones (Android 7.0+), in the same light/dark design: open RAR/RAR5, ZIP, 7z, TAR, ISO and 30+ formats, and create 7z, ZIP, TAR, TAR.GZ, TAR.XZ and TAR.BZ2 with AES-256 passwords.
+
+**[⬇ Download Sinduk-Android-v1.0.apk](https://github.com/sojibcreates-maker/Sinduk/releases/download/android-v1.0/Sinduk-Android-v1.0.apk)** · [release notes](https://github.com/sojibcreates-maker/Sinduk/releases/tag/android-v1.0)
+
+<p align="center">
+<img src="docs/screenshots/android/home.png" width="24%" alt="Android home"> <img src="docs/screenshots/android/archive.png" width="24%" alt="Archive browser">
+<img src="docs/screenshots/android/create.png" width="24%" alt="New archive"> <img src="docs/screenshots/android/dark.png" width="24%" alt="Dark theme">
+</p>
+
+- **Open & browse:** sizes, packed size and ratio per file, search (also `*.pdf` wildcards), sort, multi-select, text/image preview, share, extract selected or all; archive info sheet.
+- **Extract:** to Download › Sinduk or any folder, optional own folder, overwrite / skip / keep both; passwords, encrypted file names, split `.001` sets and multi-volume RAR.
+- **Create:** 7z, ZIP, TAR, TAR.GZ, TAR.XZ, TAR.BZ2; Store → Ultra levels; AES-256 for 7z and ZIP; hidden file names for 7z; split volumes (100 MB, 700 MB, 4 GB or custom); delete originals.
+- **Test, Convert, Find archives** on the phone; jobs run in a foreground service with a progress notification (pause / cancel) and a live progress screen.
+- **Open with** from any file manager, **Share → Sinduk** to compress, **All files access** (with a plain explanation) or the system file picker as fallback.
+- English and বাংলা labels (Tiro Bangla), Light / Dark / System theme, built-in updater (checks `android-v*` releases once a day), Developer page with links and support.
+- Honest limits: RAR can't be created (closed format). With "Encrypt file names" on, the 7z level stays Normal (a 7-Zip-JBinding limitation). TAR formats have no encryption.
+- Source: [`android/`](android) — plain Java, no Gradle; `android/build.sh` builds and signs the APK, `android/test/run.sh` runs the engine round-trip tests, `android/robo/run.sh` renders the screenshots with Robolectric.
+
+
 ---
 
 ## English
@@ -112,6 +134,10 @@ Bundled 7-Zip engine (`7z.exe`, `7z.dll`, `7z.sfx`): **GNU LGPL** with the unRAR
 - **টুলস:** পরীক্ষা, মেরামত, রূপান্তর, একাধিক আর্কাইভে খোঁজা, বেঞ্চমার্ক, দ্রুত ব্যাকআপ।
 - **উইন্ডোজের সাথে মিলে:** রাইট-ক্লিক মেনু, ফাইল অ্যাসোসিয়েশন, টাস্কবারে প্রগ্রেস, বিরতি/বাতিল, স্বয়ংক্রিয় আপডেট।
 - **ডিজাইন:** হালকা (লাইট) থিম ডিফল্ট, ডার্ক মোড, Mica, আর চাইলে বাংলা ইন্টারফেস (Tiro Bangla ফন্টে)।
+
+### অ্যান্ড্রয়েড
+ফোনের জন্য সিন্দুক (Android 7.0+): RAR/RAR5, ZIP, 7z, TAR, ISO সহ ৩০+ ফরম্যাট খোলা ও এক্সট্র্যাক্ট, আর 7z / ZIP / TAR.GZ / TAR.XZ / TAR.BZ2 তৈরি (AES-256 পাসওয়ার্ড, নাম লুকানো, ভলিউমে ভাগ)। ব্যাকগ্রাউন্ডে নোটিফিকেশনসহ কাজ চলে, থামানো ও বাতিল করা যায়; বাংলা লেবেল, লাইট/ডার্ক থিম, নিজে নিজে আপডেট।
+**[⬇ Sinduk-Android-v1.0.apk ডাউনলোড](https://github.com/sojibcreates-maker/Sinduk/releases/download/android-v1.0/Sinduk-Android-v1.0.apk)** — ইনস্টলের সময় “Install unknown apps” অনুমতি দিন।
 
 ### সীমাবদ্ধতা
 RAR খোলা ও এক্সট্র্যাক্ট করা যায়, কিন্তু RAR তৈরি করা যায় না (ফরম্যাটটি RARLAB-এর মালিকানাধীন)। ZST ফরম্যাট সমর্থিত নয়।
