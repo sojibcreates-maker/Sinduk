@@ -110,7 +110,7 @@
                         </ContextMenu>
                     </DataGrid.ContextMenu>
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="Name" Width="*" SortMemberPath="Name" CanUserSort="True">
+                        <DataGridTemplateColumn Header="Name" Width="*" MinWidth="200" SortMemberPath="Name" CanUserSort="True">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -124,10 +124,10 @@
                         <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" SortMemberPath="Size" Width="90" ElementStyle="{StaticResource CellText}" />
                         <DataGridTextColumn Header="Packed" Binding="{Binding PackedText}" SortMemberPath="Packed" Width="90" ElementStyle="{StaticResource CellText}" />
                         <DataGridTextColumn Header="Ratio" Binding="{Binding RatioText}" SortMemberPath="Packed" Width="64" ElementStyle="{StaticResource CellText}" />
-                        <DataGridTextColumn Header="Modified" Binding="{Binding ModifiedText}" SortMemberPath="Modified" Width="130" ElementStyle="{StaticResource CellText}" />
-                        <DataGridTextColumn Header="CRC" Binding="{Binding Crc}" Width="86" ElementStyle="{StaticResource CellText}" />
-                        <DataGridTextColumn Header="Encrypted" Binding="{Binding LockText}" Width="80" ElementStyle="{StaticResource CellText}" />
-                        <DataGridTextColumn Header="Method" Binding="{Binding Method}" Width="110" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Modified" Binding="{Binding ModifiedText}" SortMemberPath="Modified" Width="140" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn x:Name="CrcCol" Header="CRC" Binding="{Binding Crc}" Width="86" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn x:Name="EncCol" Header="Encrypted" Binding="{Binding LockText}" Width="80" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn x:Name="MethodCol" Header="Method" Binding="{Binding Method}" Width="110" ElementStyle="{StaticResource CellText}" />
                     </DataGrid.Columns>
                 </DataGrid>
 

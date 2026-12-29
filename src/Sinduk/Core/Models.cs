@@ -18,7 +18,7 @@ public sealed class ArchiveEntry
 
     public string Type => IsFolder ? "Folder" : (System.IO.Path.GetExtension(Name).TrimStart('.').ToUpperInvariant() is { Length: > 0 } e ? e + " file" : "File");
     public string SizeText => IsFolder && Size == 0 ? "" : Format.Bytes(Size);
-    public string PackedText => IsFolder && Packed == 0 ? "" : Format.Bytes(Packed);
+    public string PackedText => Packed == 0 && Size > 0 ? "" : IsFolder && Packed == 0 ? "" : Format.Bytes(Packed);
     public string RatioText => Size > 0 && Packed > 0 ? $"{Packed * 100.0 / Size:0}%" : "";
     public string ModifiedText => Modified?.ToString("yyyy-MM-dd HH:mm") ?? "";
     public Wpf.Ui.Controls.SymbolRegular Icon => IsFolder ? Wpf.Ui.Controls.SymbolRegular.Folder24 : Format.IconFor(Name);

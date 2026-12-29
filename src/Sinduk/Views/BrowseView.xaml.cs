@@ -352,7 +352,10 @@ public partial class BrowseView : UserControl
     // --------------------------------------------------------------- preview
     void PreviewToggle_Changed(object sender, RoutedEventArgs e)
     {
-        PreviewCol.Width = PreviewToggle.IsChecked == true ? new GridLength(320) : new GridLength(0);
+        bool on = PreviewToggle.IsChecked == true;
+        PreviewCol.Width = on ? new GridLength(300) : new GridLength(0);
+        var v = on ? Visibility.Collapsed : Visibility.Visible;
+        CrcCol.Visibility = v; EncCol.Visibility = v; MethodCol.Visibility = v;
         if (PreviewToggle.IsChecked == true) _ = UpdatePreviewAsync();
     }
 

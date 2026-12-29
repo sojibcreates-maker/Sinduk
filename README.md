@@ -7,6 +7,11 @@ A modern, fast and free archive manager for Windows 11 — a cleaner alternative
 <a href="https://github.com/sojibcreates-maker/Sinduk/releases/latest"><b>⬇ Download the latest release</b></a>
 </p>
 
+<p align="center">
+<img src="docs/screenshots/home.png" width="49%" alt="Home"> <img src="docs/screenshots/browse.png" width="49%" alt="Browse an archive">
+<img src="docs/screenshots/create.png" width="49%" alt="Create archive"> <img src="docs/screenshots/dark.png" width="49%" alt="Dark theme">
+</p>
+
 ---
 
 ## English
