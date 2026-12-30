@@ -134,10 +134,12 @@ $s.Close()
             if (!TrustCertificate()) return false;
             CleanOldVersions();
             var add = $@"$ErrorActionPreference = 'Stop'
-$p = Get-AppxPackage -Name {Q(PackageName)}
-if ($p -and $p.InstallLocation -and ($p.InstallLocation.TrimEnd('\') -ne {Q(AppDir)})) {{ Remove-AppxPackage -Package $p.PackageFullName }}
 try {{ Add-AppxPackage -Path {Q(MsixPath)} -ExternalLocation {Q(AppDir)} -ForceUpdateFromAnyVersion }}
-catch {{ Add-AppxPackage -Path {Q(MsixPath)} -ExternalLocation {Q(AppDir)} -ForceUpdateFromAnyVersion -ForceApplicationShutdown }}
+catch {{
+  # e.g. same version already registered from another folder (portable copy moved): re-register cleanly
+  Get-AppxPackage -Name {Q(PackageName)} | Remove-AppxPackage
+  Add-AppxPackage -Path {Q(MsixPath)} -ExternalLocation {Q(AppDir)} -ForceUpdateFromAnyVersion -ForceApplicationShutdown
+}}
 $p = Get-AppxPackage -Name {Q(PackageName)}
 if (-not $p) {{ throw 'package not registered' }}
 'registered ' + $p.PackageFullName + ' at ' + $p.InstallLocation";

@@ -50,7 +50,7 @@ The same archiver for phones (Android 7.0+), in the same light/dark design — n
 ### Download
 | File | What it is |
 |---|---|
-| `Sinduk-x.y.z-setup.exe` | Installer. No admin needed (per-user by default). Adds the Explorer right-click menu; optional file associations. |
+| `Sinduk-x.y.z-setup.exe` | Installer. Per-user by default. Adds the Explorer right-click menu (on Windows 11 directly in the top-level menu: Windows asks for admin permission once to trust Sinduk's menu certificate); optional file associations. |
 | `Sinduk-x.y.z-portable-x64.zip` | Portable. Unzip anywhere and run `Sinduk.exe`. |
 
 Requirements: Windows 10 1809+ or Windows 11, x64. The .NET runtime is bundled — nothing else to install.
@@ -86,7 +86,7 @@ The app is not code-signed yet, so SmartScreen may say “Windows protected your
 - **Archive info**: format, sizes, ratio, method, solid blocks, encryption, file and folder counts, comment.
 
 **Windows integration**
-- Explorer right-click menu (on Windows 11 under *Show more options*): *Add to archive…*, *Add to .zip*, *Add to .7z*, *Extract here*, *Extract to folder (name\)*, *Extract files…*, *Test archive*, *Convert archive…*, *Open with Sinduk*. Selecting many files gives one archive.
+- Explorer right-click menu — on Windows 11 **directly in the top-level menu** (native `IExplorerCommand` handler, x64 + ARM64, registered with a signed sparse MSIX package), on Windows 10 and under *Show more options* as classic verbs: *Open with Sinduk*, *Extract here*, *Extract to "name\"*, *Extract files…*, *Test archive*, *Add to archive…*, *Add to "name.zip"*, *Add to "name.7z"* (with icons; Bangla labels when the UI is Bangla). Selecting many files gives one archive. Portable: *Settings › Integration › Add to Explorer menu*.
 - File associations toggle (Settings › Integration) and a shortcut to Windows *Default apps*.
 - Progress window with speed, elapsed time, ETA, **pause/resume**, cancel, and taskbar progress.
 - Command line: `Sinduk.exe a --dialog <files>`, `a --fmt zip|7z <files>`, `x --here|--folder|--ask <archives>`, `t <archives>`, `open <archive>`.
@@ -98,13 +98,13 @@ The app is not code-signed yet, so SmartScreen may say “Windows protected your
 - **RAR archives can be opened and extracted but not created or edited** — RAR compression is proprietary to RARLAB.
 - **ZST (Zstandard)** is not supported by the official 7-Zip engine used by the Windows app, so there `.zst` can be neither created nor reliably opened (Sinduk for Android 1.1 does support ZST).
 - *Repair* recovers readable files; it cannot rebuild data that is physically lost (that needs RAR recovery records).
-- The Explorer menu uses classic shell verbs; Windows 11 shows them under *Show more options*.
+- The Windows 11 menu package is signed with Sinduk's own self-signed certificate (trusted in `LocalMachine\TrustedPeople` by the installer, removed on uninstall), not a commercial code-signing certificate. Under *Show more options* Sinduk can appear twice (classic fallback + Windows 11 handler).
 
 ### Build from source
 ```powershell
 # Windows, .NET 8 SDK. Put 7z.exe, 7z.dll and 7z.sfx from 7-Zip into .\engine first.
 dotnet publish src/Sinduk/Sinduk.csproj -c Release -r win-x64 --self-contained -o publish
-ISCC /DAppVer=1.0.0 /DSrcDir=%CD%\publish /DOutDir=%CD%\artifacts installer\Sinduk.iss
+ISCC /DAppVer=1.0.1 /DSrcDir=%CD%\publish /DOutDir=%CD%\artifacts installer\Sinduk.iss
 ```
 GitHub Actions (`.github/workflows/build.yml`) does all of this, runs an engine self-test, takes screenshots, builds the installer and portable ZIP, and publishes a release for every `v*` tag.
 
