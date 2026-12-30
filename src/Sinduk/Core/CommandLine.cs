@@ -12,6 +12,7 @@ namespace Sinduk.Core;
 ///   Sinduk.exe x --here|--folder|--ask archives...
 ///   Sinduk.exe t archives...          test
 ///   Sinduk.exe convert archive        open Tools › Convert
+///   --list file                         read more paths from a UTF-8 file (one per line; deleted after reading)
 /// </summary>
 public static class CommandLine
 {
@@ -22,10 +23,23 @@ public static class CommandLine
     {
         if (args.Length == 0) return false;
         var verb = args[0].ToLowerInvariant();
-        var flags = args.Skip(1).Where(a => a.StartsWith("--")).ToList();
-        var fmtIdx = Array.IndexOf(args, "--fmt");
-        string? fmt = fmtIdx >= 0 && fmtIdx + 1 < args.Length ? args[fmtIdx + 1] : null;
-        var paths = args.Skip(1).Where((a, i) => !a.StartsWith("--") && !(fmtIdx >= 0 && i + 1 == fmtIdx + 1)).Select(p => p.Trim('"')).ToList();
+        var flags = new List<string>();
+        var paths = new List<string>();
+        string? fmt = null;
+        for (int i = 1; i < args.Length; i++)
+        {
+            var a = args[i];
+            if (a == "--fmt" && i + 1 < args.Length) { flags.Add(a); fmt = args[++i]; continue; }
+            if (a == "--list" && i + 1 < args.Length)
+            {
+                // Windows 11 menu hands over very large selections in a UTF-8 list file
+                var lf = args[++i];
+                try { paths.AddRange(File.ReadAllLines(lf).Select(l => l.Trim()).Where(l => l.Length > 0)); File.Delete(lf); } catch { }
+                continue;
+            }
+            if (a.StartsWith("--")) { flags.Add(a); continue; }
+            paths.Add(a.Trim('"'));
+        }
 
         switch (verb)
         {

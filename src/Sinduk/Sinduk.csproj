@@ -12,9 +12,8 @@
     <AssemblyName>Sinduk</AssemblyName>
     <ApplicationIcon>Assets\sinduk.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <!-- AssemblyVersion/FileVersion derive from Version (CI passes -p:Version from the tag); the updater compares AssemblyVersion. -->
+    <Version>1.0.1</Version>
     <Product>Sinduk Archiver</Product>
     <Company>Md Sojib Hossain</Company>
     <Authors>Md Sojib Hossain</Authors>

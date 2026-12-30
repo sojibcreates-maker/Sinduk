@@ -1,6 +1,6 @@
 ; Sinduk Archiver — Inno Setup script. Built by CI: ISCC /DAppVer=1.0.0 /DSrcDir=..\publish /DOutDir=..\artifacts Sinduk.iss
 #ifndef AppVer
-  #define AppVer "1.0.0"
+  #define AppVer "1.0.1"
 #endif
 #ifndef SrcDir
   #define SrcDir "..\publish"
@@ -48,19 +48,24 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"
-Name: "contextmenu"; Description: "Add Sinduk to the Explorer right-click menu"; GroupDescription: "Windows integration:"
+Name: "contextmenu"; Description: "Add Sinduk to the Explorer right-click menu (Windows 11: directly in the menu; asks for admin permission once)"; GroupDescription: "Windows integration:"
 Name: "associate"; Description: "Open archives (.7z .zip .rar .tar .gz .iso …) with Sinduk"; GroupDescription: "Windows integration:"
 
 [Files]
-Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SrcDir}\*"; Excludes: "\shell\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Windows 11 menu handler: one folder per version (shell\<ver>\<arch>\SindukShell.dll). Explorer may keep an older DLL loaded,
+; so a new version never overwrites it; an identical file already in place is kept.
+Source: "{#SrcDir}\shell\*"; DestDir: "{app}\shell"; Flags: recursesubdirs createallsubdirs onlyifdoesntexist
 
 [Icons]
 Name: "{autoprograms}\Sinduk Archiver"; Filename: "{app}\Sinduk.exe"
 Name: "{autodesktop}\Sinduk Archiver"; Filename: "{app}\Sinduk.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Sinduk.exe"; Parameters: "--register"; Flags: runhidden waituntilterminated; Tasks: contextmenu
-Filename: "{app}\Sinduk.exe"; Parameters: "--assoc"; Flags: runhidden waituntilterminated; Tasks: associate
+; "Install for all users" runs elevated: trust the menu certificate here (no second prompt), then register as the signed-in user.
+Filename: "{app}\Sinduk.exe"; Parameters: "--trust-cert"; Flags: runhidden waituntilterminated; Tasks: contextmenu; Check: IsAdminInstallMode
+Filename: "{app}\Sinduk.exe"; Parameters: "--register"; StatusMsg: "Adding Sinduk to the Explorer menu..."; Flags: runhidden waituntilterminated runasoriginaluser; Tasks: contextmenu
+Filename: "{app}\Sinduk.exe"; Parameters: "--assoc"; Flags: runhidden waituntilterminated runasoriginaluser; Tasks: associate
 Filename: "{app}\Sinduk.exe"; Description: "Launch Sinduk Archiver"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\Sinduk.exe"; Flags: nowait runasoriginaluser; Check: ShouldRelaunch
 
@@ -69,6 +74,7 @@ Filename: "{app}\Sinduk.exe"; Parameters: "--unregister"; Flags: runhidden waitu
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{localappdata}\Temp\Sinduk"
+Type: filesandordirs; Name: "{app}\shell"
 
 [Code]
 { The in-app updater runs this setup with /SILENT /relaunch=1 and exits; start Sinduk again afterwards. }

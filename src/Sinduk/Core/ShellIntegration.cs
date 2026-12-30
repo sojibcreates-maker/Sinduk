@@ -12,9 +12,20 @@ public static class ShellIntegration
     public static readonly string[] AssocExtensions =
     { ".7z", ".zip", ".rar", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".txz", ".iso", ".cab", ".wim", ".lzh", ".arj", ".001", ".zst", ".lzma", ".cpio", ".deb", ".rpm" };
 
+    /// <summary>Extensions that get the archive part of the classic menu (Open / Extract / Test). Everything 7-Zip reads.</summary>
+    public static IEnumerable<string> ArchiveMenuExtensions =>
+        SevenZip.ReadableExtensions.Concat(AssocExtensions).Concat(new[] { ".r00", ".tbz", ".cbz", ".cbr", ".cb7" })
+            .Select(e => e.ToLowerInvariant()).Distinct();
+
     static string Exe => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Sinduk.exe");
 
     [DllImport("shell32.dll")] static extern void SHChangeNotify(int wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
+
+    static string? IconFile(string name)
+    {
+        var p = Path.Combine(ModernMenu.ShellDir, "icons", name + ".ico");
+        return File.Exists(p) ? p : null;
+    }
 
     static void Verb(RegistryKey parent, string key, string label, string args, string? icon = null)
     {
@@ -28,30 +39,35 @@ public static class ShellIntegration
     static void Cascade(string basePath, bool forArchive)
     {
         using var root = Registry.CurrentUser.CreateSubKey($@"{Classes}\{basePath}\shell\Sinduk");
-        root.SetValue("MUIVerb", forArchive ? "Sinduk" : "Sinduk");
+        root.SetValue("MUIVerb", Strings.Bangla ? "সিন্দুক" : "Sinduk");
         root.SetValue("Icon", Exe + ",0");
         root.SetValue("SubCommands", "");
+        bool bn = Strings.Bangla;
+        // rebuild the submenu so entries from older versions never linger
+        try { root.DeleteSubKeyTree("shell", false); } catch { }
         using var shell = root.CreateSubKey("shell");
         if (forArchive)
         {
-            Verb(shell, "01open", "Open with Sinduk", "open \"%1\"", Exe + ",0");
-            Verb(shell, "02here", "Extract here", "x --here \"%1\"");
-            Verb(shell, "03to", "Extract to folder (name\\)", "x --folder \"%1\"");
-            Verb(shell, "04ask", "Extract files…", "x --ask \"%1\"");
-            Verb(shell, "05test", "Test archive", "t \"%1\"");
-            Verb(shell, "06conv", "Convert archive…", "convert \"%1\"");
+            Verb(shell, "01open", bn ? "সিন্দুক দিয়ে খুলুন" : "Open with Sinduk", "open \"%1\"", Exe + ",0");
+            Verb(shell, "02here", bn ? "এখানে এক্সট্র্যাক্ট করুন" : "Extract here", "x --here \"%1\"", IconFile("extract-here"));
+            Verb(shell, "03to", bn ? "\"নাম\\\" ফোল্ডারে এক্সট্র্যাক্ট করুন" : "Extract to \"name\\\"", "x --folder \"%1\"", IconFile("extract-to"));
+            Verb(shell, "04ask", bn ? "ফাইল এক্সট্র্যাক্ট করুন…" : "Extract files…", "x --ask \"%1\"", IconFile("extract-files"));
+            Verb(shell, "05test", bn ? "আর্কাইভ পরীক্ষা করুন" : "Test archive", "t \"%1\"", IconFile("test"));
+            Verb(shell, "06conv", bn ? "আর্কাইভ রূপান্তর…" : "Convert archive…", "convert \"%1\"");
         }
-        Verb(shell, "10add", "Add to archive…", "a --dialog \"%1\"");
-        Verb(shell, "11zip", "Add to .zip (same name)", "a --fmt zip \"%1\"");
-        Verb(shell, "12sz", "Add to .7z (same name)", "a --fmt 7z \"%1\"");
+        Verb(shell, "10add", bn ? "আর্কাইভে যোগ করুন…" : "Add to archive…", "a --dialog \"%1\"", IconFile("add"));
+        Verb(shell, "11zip", bn ? "একই নামে .zip-এ যোগ করুন" : "Add to \"name.zip\"", "a --fmt zip \"%1\"", IconFile("add-zip"));
+        Verb(shell, "12sz", bn ? "একই নামে .7z-এ যোগ করুন" : "Add to \"name.7z\"", "a --fmt 7z \"%1\"", IconFile("add-7z"));
     }
 
     public static void RegisterContextMenu()
     {
         Cascade("*", false);
         Cascade("Directory", false);
-        foreach (var ext in AssocExtensions) Cascade($@"SystemFileAssociations\{ext}", true);
-        // Archives also get the generic "*" menu; hide its add-only copy for archive types by giving archives priority labels.
+        // Archive types: SystemFileAssociations\.ext comes before "*" in Explorer's lookup order, so for an archive this
+        // full menu (Open/Extract/Test + Add) replaces the add-only "*" one (same verb name "Sinduk").
+        foreach (var ext in ArchiveMenuExtensions) Cascade($@"SystemFileAssociations\{ext}", true);
+        WriteLanguage();
         Notify();
     }
 
@@ -60,8 +76,30 @@ public static class ShellIntegration
         var cu = Registry.CurrentUser;
         Try(() => cu.DeleteSubKeyTree($@"{Classes}\*\shell\Sinduk", false));
         Try(() => cu.DeleteSubKeyTree($@"{Classes}\Directory\shell\Sinduk", false));
-        foreach (var ext in AssocExtensions) Try(() => cu.DeleteSubKeyTree($@"{Classes}\SystemFileAssociations\{ext}\shell\Sinduk", false));
+        foreach (var ext in ArchiveMenuExtensions) Try(() => cu.DeleteSubKeyTree($@"{Classes}\SystemFileAssociations\{ext}\shell\Sinduk", false));
         Notify();
+    }
+
+    /// <summary>The Windows 11 menu handler (SindukShell.dll) reads the UI language from here.</summary>
+    public static void WriteLanguage()
+    {
+        try { using var k = Registry.CurrentUser.CreateSubKey(@"Software\Sinduk"); k.SetValue("Language", Settings.Current.Language == "bn" ? "bn" : "en"); } catch { }
+    }
+
+    /// <summary>Classic verbs everywhere, plus the Windows 11 top-level menu when possible. Returns a one-line status for the UI.</summary>
+    public static string RegisterExplorerMenu(bool forceModern = false)
+    {
+        RegisterContextMenu();
+        if (!ModernMenu.IsWindows11 && !forceModern) return "Added to the right-click menu.";
+        return ModernMenu.Install(forceModern)
+            ? "Added to the Windows 11 right-click menu (and to “Show more options”)."
+            : "Added under “Show more options”. Windows 11 top menu: " + ModernMenu.LastError;
+    }
+
+    public static void UnregisterExplorerMenu(bool removeCertificate)
+    {
+        UnregisterContextMenu();
+        if (removeCertificate || ModernMenu.IsRegistered()) ModernMenu.Uninstall(removeCertificate);
     }
 
     public static bool ContextMenuRegistered()

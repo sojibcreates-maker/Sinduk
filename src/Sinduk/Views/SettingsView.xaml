@@ -71,7 +71,8 @@
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10"><ui:SymbolIcon Symbol="WindowApps24" Margin="0,0,10,0" /><TextBlock Text="{l:Tr Integration}" Style="{StaticResource SectionTitle}" Margin="0" /></StackPanel>
                     <DockPanel Margin="0,4"><ui:ToggleSwitch x:Name="CtxMenu" DockPanel.Dock="Right" Click="CtxMenu_Click" />
-                        <StackPanel><TextBlock Text="Explorer context menu" /><TextBlock Text="Right-click › Sinduk: Add to archive, Add to .zip/.7z, Extract here, Extract to “name\”, Test, Open. On Windows 11 it is under “Show more options”." Style="{StaticResource Muted}" FontSize="12" /></StackPanel></DockPanel>
+                        <StackPanel><TextBlock Text="Add to Explorer menu" /><TextBlock Text="Right-click › Sinduk: Open, Extract here, Extract to “name\”, Extract files…, Test, Add to archive…, Add to .zip/.7z. On Windows 11 it appears directly in the right-click menu; Windows asks for administrator permission once to trust Sinduk's menu." Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" />
+                            <TextBlock x:Name="CtxStatus" Style="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" /></StackPanel></DockPanel>
                     <DockPanel Margin="0,10,0,4"><ui:ToggleSwitch x:Name="Assoc" DockPanel.Dock="Right" Click="Assoc_Click" />
                         <StackPanel><TextBlock Text="Open archives with Sinduk" /><TextBlock Text="Registers .7z .zip .rar .tar .gz .iso … for Sinduk. Windows may still ask you to confirm the default app once." Style="{StaticResource Muted}" FontSize="12" /></StackPanel></DockPanel>
                     <ui:Button Content="Open Windows Default apps" Margin="0,10,0,0" Click="DefaultApps_Click"><ui:Button.Icon><ui:SymbolIcon Symbol="Open24" /></ui:Button.Icon></ui:Button>

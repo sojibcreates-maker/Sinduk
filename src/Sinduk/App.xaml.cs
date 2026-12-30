@@ -18,6 +18,7 @@ public partial class App : Application
         Args = e.Args;
         DispatcherUnhandledException += OnUnhandled;
         Settings.Load();
+        ShellIntegration.WriteLanguage();
 
         // Maintenance switches used by the installer
         if (Args.Length > 0 && Args[0].StartsWith("--", StringComparison.Ordinal) && Args[0] != "--screenshot" && Args[0] != "--selftest")
@@ -67,12 +68,16 @@ public partial class App : Application
             {
                 switch (a)
                 {
-                    case "--register": ShellIntegration.RegisterContextMenu(); Settings.Current.ContextMenu = true; break;
+                    case "--register":
+                        ModernMenu.Log("--register: " + ShellIntegration.RegisterExplorerMenu(args.Contains("--force-modern")));
+                        Settings.Current.ContextMenu = true;
+                        break;
+                    case "--trust-cert": ModernMenu.Log("--trust-cert: " + (ModernMenu.TrustCertificate() ? "ok" : ModernMenu.LastError)); break;
                     case "--assoc": ShellIntegration.RegisterAssociations(); Settings.Current.Associations = true; break;
-                    case "--unregister": ShellIntegration.UnregisterContextMenu(); ShellIntegration.UnregisterAssociations(); break;
+                    case "--unregister": ShellIntegration.UnregisterExplorerMenu(removeCertificate: true); ShellIntegration.UnregisterAssociations(); break;
                 }
             }
-            catch { }
+            catch (Exception ex) { ModernMenu.Log(a + " failed: " + ex); }
         }
         Settings.Save();
     }

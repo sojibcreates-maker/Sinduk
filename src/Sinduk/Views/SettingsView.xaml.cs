@@ -24,6 +24,7 @@ public partial class SettingsView : UserControl
         DeleteArchive.IsChecked = s.DeleteArchiveAfterExtract;
         CtxMenu.IsChecked = SafeCheck(ShellIntegration.ContextMenuRegistered);
         Assoc.IsChecked = SafeCheck(ShellIntegration.AssociationsRegistered);
+        UpdateCtxStatus();
         (s.Theme switch { "Dark" => ThemeDark, "System" => ThemeSystem, _ => ThemeLight }).IsChecked = true;
         MicaSwitch.IsChecked = s.Mica;
         AutoUpdate.IsChecked = s.AutoCheckUpdates;
@@ -65,6 +66,8 @@ public partial class SettingsView : UserControl
         if (lang == Settings.Current.Language) return;
         Settings.Current.Language = lang;
         Settings.Save();
+        ShellIntegration.WriteLanguage();
+        if (Settings.Current.ContextMenu && SafeCheck(ShellIntegration.ContextMenuRegistered)) { try { ShellIntegration.RegisterContextMenu(); } catch { } }
         if (MessageDialog.Ask(Owner, Strings.T("Language"), "Restart Sinduk now to switch the language?\nভাষা বদলাতে Sinduk আবার চালু করুন।", "Restart now", "Later") == 0)
         {
             Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true });
@@ -90,14 +93,33 @@ public partial class SettingsView : UserControl
         Defaults.Load(Settings.Current.Compression);
     }
 
-    void CtxMenu_Click(object sender, RoutedEventArgs e)
+    async void CtxMenu_Click(object sender, RoutedEventArgs e)
     {
+        bool on = CtxMenu.IsChecked == true;
+        CtxMenu.IsEnabled = false;
+        CtxStatus.Text = on ? "Adding Sinduk to the Explorer menu…" : "Removing Sinduk from the Explorer menu…";
         try
         {
-            if (CtxMenu.IsChecked == true) ShellIntegration.RegisterContextMenu(); else ShellIntegration.UnregisterContextMenu();
-            Settings.Current.ContextMenu = CtxMenu.IsChecked == true; Settings.Save();
+            var status = await Task.Run(() =>
+            {
+                if (on) return ShellIntegration.RegisterExplorerMenu();
+                ShellIntegration.UnregisterExplorerMenu(removeCertificate: false);
+                return "Removed from the Explorer menu.";
+            });
+            Settings.Current.ContextMenu = on; Settings.Save();
+            CtxStatus.Text = status;
         }
-        catch (Exception ex) { MessageDialog.Show(Owner, "Context menu", ex.Message, false); }
+        catch (Exception ex) { CtxStatus.Text = ""; MessageDialog.Show(Owner, "Explorer menu", ex.Message, false); }
+        finally { CtxMenu.IsEnabled = true; }
+    }
+
+    void UpdateCtxStatus()
+    {
+        if (CtxMenu.IsChecked != true) { CtxStatus.Text = ""; return; }
+        if (!ModernMenu.IsWindows11) { CtxStatus.Text = "Windows 10: in the classic right-click menu."; return; }
+        CtxStatus.Text = SafeCheck(ModernMenu.IsRegistered)
+            ? "Windows 11 menu: active (also under “Show more options”)."
+            : "Windows 11 menu: not active — only under “Show more options”. Turn this off and on again to add it.";
     }
 
     void Assoc_Click(object sender, RoutedEventArgs e)
