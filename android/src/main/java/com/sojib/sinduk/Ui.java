@@ -365,7 +365,7 @@ final class Ui {
         EditText e = new EditText(c);
         e.setBackground(null); e.setPadding(0, 0, 0, 0); e.setTextColor(Th.tx); e.setHintTextColor(Th.tx3);
         e.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14 * FS); e.setTypeface(inter(c, 550)); e.setHint(hint); e.setSingleLine(true);
-        if (password) e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        if (password) { e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD); e.setTypeface(inter(c, 550)); }
         return e;
     }
     /** Rounded bordered field container (46dp). */

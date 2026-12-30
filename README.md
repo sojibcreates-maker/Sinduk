@@ -15,23 +15,30 @@ A modern, fast and free archive manager for Windows 11 — a cleaner alternative
 
 ## 📱 Sinduk for Android
 
-The same archiver for phones (Android 7.0+), in the same light/dark design: open RAR/RAR5, ZIP, 7z, TAR, ISO and 30+ formats, and create 7z, ZIP, TAR, TAR.GZ, TAR.XZ and TAR.BZ2 with AES-256 passwords.
+The same archiver for phones (Android 7.0+), in the same light/dark design — now a full file manager too: open RAR/RAR5, ZIP, 7z, TAR, ISO, DMG, VHD, CAB, DEB, RPM, ZST and 40+ formats, create 7z, ZIP, TAR, TAR.GZ, TAR.XZ, TAR.BZ2, TAR.ZST, TAR.LZ4, ZST and LZ4, and change files inside 7z / ZIP / TAR archives.
 
-**[⬇ Download Sinduk-Android-v1.0.apk](https://github.com/sojibcreates-maker/Sinduk/releases/download/android-v1.0/Sinduk-Android-v1.0.apk)** · [release notes](https://github.com/sojibcreates-maker/Sinduk/releases/tag/android-v1.0)
+**[⬇ Download Sinduk-Android-v1.1.apk](https://github.com/sojibcreates-maker/Sinduk/releases/download/android-v1.1/Sinduk-Android-v1.1.apk)** · [release notes](https://github.com/sojibcreates-maker/Sinduk/releases/tag/android-v1.1) · 1.0 users get it from Settings › Check for updates
 
 <p align="center">
 <img src="docs/screenshots/android/home.png" width="24%" alt="Android home"> <img src="docs/screenshots/android/archive.png" width="24%" alt="Archive browser">
 <img src="docs/screenshots/android/create.png" width="24%" alt="New archive"> <img src="docs/screenshots/android/dark.png" width="24%" alt="Dark theme">
 </p>
+<p align="center">
+<img src="docs/screenshots/android/files.png" width="24%" alt="File manager"> <img src="docs/screenshots/android/edit-archive.png" width="24%" alt="Edit inside an archive">
+<img src="docs/screenshots/android/search.png" width="24%" alt="Storage search"> <img src="docs/screenshots/android/bangla.png" width="24%" alt="Bangla">
+</p>
 
-- **Open & browse:** sizes, packed size and ratio per file, search (also `*.pdf` wildcards), sort, multi-select, text/image preview, share, extract selected or all; archive info sheet.
-- **Extract:** to Download › Sinduk or any folder, optional own folder, overwrite / skip / keep both; passwords, encrypted file names, split `.001` sets and multi-volume RAR.
-- **Create:** 7z, ZIP, TAR, TAR.GZ, TAR.XZ, TAR.BZ2; Store → Ultra levels; AES-256 for 7z and ZIP; hidden file names for 7z; split volumes (100 MB, 700 MB, 4 GB or custom); delete originals.
-- **Test, Convert, Find archives** on the phone; jobs run in a foreground service with a progress notification (pause / cancel) and a live progress screen.
-- **Open with** from any file manager, **Share → Sinduk** to compress, **All files access** (with a plain explanation) or the system file picker as fallback.
-- English and বাংলা labels (Tiro Bangla), Light / Dark / System theme, built-in updater (checks `android-v*` releases once a day), Developer page with links and support.
-- Honest limits: RAR can't be created (closed format). With "Encrypt file names" on, the 7z level stays Normal (a 7-Zip-JBinding limitation). TAR formats have no encryption.
-- Source: [`android/`](android) — plain Java, no Gradle; `android/build.sh` builds and signs the APK, `android/test/run.sh` runs the engine round-trip tests, `android/robo/run.sh` renders the screenshots with Robolectric.
+- **Open & browse:** sizes, packed size and ratio per file, search (also `*.pdf` wildcards), sort, multi-select, share, extract selected or all; archive info sheet.
+- **Edit inside archives (1.1):** add files or folders, delete, rename, new folder in 7z, ZIP and the TAR family — password, hidden names and ZIP comment are kept. **Open with another app** and Sinduk offers to put the changed file back.
+- **Extract:** to Download › Sinduk or any folder, optional own folder, overwrite / skip / keep both, optional delete-archive-after; passwords, encrypted names, split `.001` sets and multi-volume RAR. **Batch:** many archives at once in a background queue.
+- **Create:** 7z, ZIP, TAR, TAR.GZ, TAR.XZ, TAR.BZ2, TAR.ZST, TAR.LZ4, ZST, LZ4; Store → Ultra; AES-256 for 7z and ZIP; hidden names for 7z; split volumes; each item to its own archive; delete originals.
+- **File manager (1.1):** copy / cut / paste, delete, rename, new folder, select all, sort, hidden files, folder sizes, properties, favourites, quick roots (Internal, Downloads, Documents, SD card), storage search with type / size / folder filters.
+- **Tools:** Test, Convert, Repair (salvage readable files into `name_repaired`), checksums (CRC32 / MD5 / SHA-1 / SHA-256), ZIP comment, ZIP name encoding (auto, UTF-8, CP866, CP1251, GBK, Shift-JIS…), optional password manager encrypted with the Android Keystore that tries saved passwords automatically.
+- **Viewers:** text / code with search, images with zoom, APK info and install (also from inside archives).
+- Jobs run in a foreground service with a progress notification (pause / cancel / queue). Home-screen widget and launcher shortcuts. **Open with** from any file manager, **Share → Sinduk** to compress.
+- Full English and বাংলা UI (Tiro Bangla), Light / Dark / System theme, built-in updater (checks `android-v*` releases once a day), Developer page with links and support.
+- Honest limits: RAR can't be created (closed format). Editing rewrites the archive (needs space for one extra copy) and works for 7z / ZIP / TAR only. With "Encrypt file names" on, the 7z level stays Normal (7-Zip-JBinding limitation).
+- Source: [`android/`](android) — plain Java, no Gradle; `android/build.sh` builds and signs the APK, `android/test/run.sh` runs the engine tests, `android/robo/run.sh` renders the screenshots and runs UI job tests with Robolectric.
 
 
 ---
@@ -89,7 +96,7 @@ The app is not code-signed yet, so SmartScreen may say “Windows protected your
 
 ### Honest limits
 - **RAR archives can be opened and extracted but not created or edited** — RAR compression is proprietary to RARLAB.
-- **ZST (Zstandard)** is not supported by the official 7-Zip engine used here, so `.zst` can be neither created nor reliably opened.
+- **ZST (Zstandard)** is not supported by the official 7-Zip engine used by the Windows app, so there `.zst` can be neither created nor reliably opened (Sinduk for Android 1.1 does support ZST).
 - *Repair* recovers readable files; it cannot rebuild data that is physically lost (that needs RAR recovery records).
 - The Explorer menu uses classic shell verbs; Windows 11 shows them under *Show more options*.
 
@@ -136,11 +143,11 @@ Bundled 7-Zip engine (`7z.exe`, `7z.dll`, `7z.sfx`): **GNU LGPL** with the unRAR
 - **ডিজাইন:** হালকা (লাইট) থিম ডিফল্ট, ডার্ক মোড, Mica, আর চাইলে বাংলা ইন্টারফেস (Tiro Bangla ফন্টে)।
 
 ### অ্যান্ড্রয়েড
-ফোনের জন্য সিন্দুক (Android 7.0+): RAR/RAR5, ZIP, 7z, TAR, ISO সহ ৩০+ ফরম্যাট খোলা ও এক্সট্র্যাক্ট, আর 7z / ZIP / TAR.GZ / TAR.XZ / TAR.BZ2 তৈরি (AES-256 পাসওয়ার্ড, নাম লুকানো, ভলিউমে ভাগ)। ব্যাকগ্রাউন্ডে নোটিফিকেশনসহ কাজ চলে, থামানো ও বাতিল করা যায়; বাংলা লেবেল, লাইট/ডার্ক থিম, নিজে নিজে আপডেট।
-**[⬇ Sinduk-Android-v1.0.apk ডাউনলোড](https://github.com/sojibcreates-maker/Sinduk/releases/download/android-v1.0/Sinduk-Android-v1.0.apk)** — ইনস্টলের সময় “Install unknown apps” অনুমতি দিন।
+ফোনের জন্য সিন্দুক (Android 7.0+), এখন পুরো ফাইল ম্যানেজারসহ: RAR/RAR5, ZIP, 7z, TAR, ISO, DMG, VHD, CAB, DEB, RPM, ZST সহ ৪০+ ফরম্যাট খোলা ও এক্সট্র্যাক্ট; 7z / ZIP / TAR.GZ / TAR.XZ / TAR.BZ2 / TAR.ZST / TAR.LZ4 / ZST / LZ4 তৈরি (AES-256 পাসওয়ার্ড, নাম লুকানো, ভলিউমে ভাগ)। ১.১-এ নতুন: 7z / ZIP / TAR আর্কাইভের ভেতরে ফাইল যোগ, মোছা, নাম বদল; কপি-কাট-পেস্টসহ ফাইল ম্যানেজার; একসাথে অনেক আর্কাইভ এক্সট্র্যাক্ট; মেরামত, চেকসাম, ZIP মন্তব্য, নামের এনকোডিং; কি-স্টোরে সুরক্ষিত পাসওয়ার্ড ম্যানেজার; টেক্সট, ছবি ও APK ভিউয়ার; হোম স্ক্রিন উইজেট; আর পুরো অ্যাপ বাংলায়।
+**[⬇ Sinduk-Android-v1.1.apk ডাউনলোড](https://github.com/sojibcreates-maker/Sinduk/releases/download/android-v1.1/Sinduk-Android-v1.1.apk)** — ইনস্টলের সময় “Install unknown apps” অনুমতি দিন। ১.০ থাকলে সেটিংস › আপডেট দেখুন।
 
 ### সীমাবদ্ধতা
-RAR খোলা ও এক্সট্র্যাক্ট করা যায়, কিন্তু RAR তৈরি করা যায় না (ফরম্যাটটি RARLAB-এর মালিকানাধীন)। ZST ফরম্যাট সমর্থিত নয়।
+RAR খোলা ও এক্সট্র্যাক্ট করা যায়, কিন্তু RAR তৈরি করা যায় না (ফরম্যাটটি RARLAB-এর মালিকানাধীন)। উইন্ডোজ সংস্করণে ZST ফরম্যাট এখনো সমর্থিত নয় (অ্যান্ড্রয়েডে আছে)।
 
 ### ডেভেলপার
 **মো. সজীব হোসেন (Md Sojib Hossain)** — [Facebook](https://facebook.com/hossain.sojibs) · [GitHub](https://github.com/sojibcreates-maker) · [ওয়েবসাইট](https://sojib.is-a.dev) · sojibnothing3a@gmail.com

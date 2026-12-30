@@ -12,6 +12,15 @@ import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream;
 import org.apache.commons.compress.compressors.gzip.GzipParameters;
 import org.apache.commons.compress.compressors.xz.XZCompressorInputStream;
 import org.apache.commons.compress.compressors.xz.XZCompressorOutputStream;
+import org.apache.commons.compress.compressors.lz4.BlockLZ4CompressorOutputStream;
+import org.apache.commons.compress.compressors.lz4.FramedLZ4CompressorInputStream;
+import org.apache.commons.compress.compressors.lz4.FramedLZ4CompressorOutputStream;
+import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
+import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream;
+import org.apache.commons.compress.archivers.zip.ZipFile;
+import org.apache.commons.compress.archivers.zip.UnicodePathExtraField;
+import com.github.luben.zstd.ZstdInputStream;
+import com.github.luben.zstd.ZstdOutputStream;
 import net.lingala.zip4j.io.outputstream.ZipOutputStream;
 import net.lingala.zip4j.model.ZipParameters;
 import net.lingala.zip4j.model.enums.AesKeyStrength;
@@ -22,6 +31,9 @@ import net.lingala.zip4j.model.enums.EncryptionMethod;
 import java.io.*;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.charset.*;
+import java.security.MessageDigest;
+import java.util.zip.CRC32;
 import java.util.*;
 
 /**
@@ -145,6 +157,7 @@ public final class Engine {
     public static final class Result {
         public int ok, failed, skipped; public long bytes; public boolean wrongPassword; public final List<String> failedNames = new ArrayList<>();
         public final List<String> outputs = new ArrayList<>();
+        public final Set<String> okPaths = new HashSet<>();
         public boolean success() { return failed == 0 && !wrongPassword; }
     }
 
@@ -208,27 +221,37 @@ public final class Engine {
         public String password() { return password; }
         public void setPassword(String pw) { password = pw; }
 
-        public static Arc open(Src s, String pw) throws IOException {
+        public static Arc open(Src s, String pw) throws IOException { return open(s, pw, null); }
+        /** charset: ZIP file name encoding for names without the UTF-8 flag (null or "auto" = detect). */
+        public static Arc open(Src s, String pw, String charset) throws IOException {
             Arc a = new Arc(s); a.password = pw;
             a.vols = numberedVolumes(s.file());
             a.effName = a.vols != null ? s.name().substring(0, s.name().lastIndexOf('.')) : s.name();
             a.multiVolume = a.vols != null && a.vols.size() > 1;
-            String ln = a.effName.toLowerCase(Locale.ROOT);
-            a.cc = ln.endsWith(".tar.gz") || ln.endsWith(".tgz") ? 1 : ln.endsWith(".tar.xz") || ln.endsWith(".txz") ? 2 : ln.endsWith(".tar.bz2") || ln.endsWith(".tbz2") || ln.endsWith(".tbz") ? 3 : ln.endsWith(".tar") ? 4 : 0;
+            a.cc = streamCode(a.effName);
+            if (a.cc >= 7) { a.listSingle(); return a; }
             if (a.cc != 0) { a.listTar(); return a; }
             if (!init()) throw new IOException("7-Zip engine unavailable: " + initError);
             a.open7();
+            if ("ZIP".equals(a.format) && a.vols == null) a.fixZipNames(charset);
             return a;
         }
 
         InputStream tarStream() throws IOException {
             InputStream raw = new BufferedInputStream(vols != null ? new JoinedIn(vols).asStream() : src.stream(), 1 << 16);
-            return cc == 1 ? new GzipCompressorInputStream(raw, true) : cc == 2 ? new XZCompressorInputStream(raw) : cc == 3 ? new BZip2CompressorInputStream(raw, true) : raw;
+            switch (cc) {
+                case 1: return new GzipCompressorInputStream(raw, true);
+                case 2: return new XZCompressorInputStream(raw);
+                case 3: return new BZip2CompressorInputStream(raw, true);
+                case 5: case 7: return new BufferedInputStream(new ZstdInputStream(raw), 1 << 16);
+                case 6: case 8: return new FramedLZ4CompressorInputStream(raw, true);
+                default: return raw;
+            }
         }
         void listTar() throws IOException {
-            format = cc == 1 ? "TAR.GZ" : cc == 2 ? "TAR.XZ" : cc == 3 ? "TAR.BZ2" : "TAR"; solid = cc != 4;
+            format = cc == 1 ? "TAR.GZ" : cc == 2 ? "TAR.XZ" : cc == 3 ? "TAR.BZ2" : cc == 5 ? "TAR.ZST" : cc == 6 ? "TAR.LZ4" : "TAR"; solid = cc != 4;
             phySize = 0; if (vols != null) for (File v : vols) phySize += v.length(); else phySize = src.length();
-            method = cc == 1 ? "Deflate" : cc == 2 ? "LZMA2" : cc == 3 ? "BZip2" : "Store";
+            method = cc == 1 ? "Deflate" : cc == 2 ? "LZMA2" : cc == 3 ? "BZip2" : cc == 5 ? "Zstandard" : cc == 6 ? "LZ4" : "Store";
             try (TarArchiveInputStream t = new TarArchiveInputStream(tarStream(), "UTF-8")) {
                 TarArchiveEntry te; int i = 0;
                 while ((te = t.getNextTarEntry()) != null) {
@@ -238,6 +261,53 @@ public final class Engine {
             }
             packedTotal = phySize;
         }
+        /** A single compressed file (.zst / .lz4): one entry, size counted by decompressing when small enough. */
+        void listSingle() throws IOException {
+            format = cc == 7 ? "ZST" : "LZ4"; method = cc == 7 ? "Zstandard" : "LZ4";
+            phySize = 0; if (vols != null) for (File v : vols) phySize += v.length(); else phySize = src.length();
+            Entry e = new Entry(); e.index = 0; String n = effName; int d = n.lastIndexOf('.'); e.path = cleanPath(d > 0 ? n.substring(0, d) : n + "_");
+            e.mtime = src.file() != null ? src.file().lastModified() : 0;
+            if (phySize <= (256L << 20)) {
+                try (InputStream in = tarStream()) { byte[] b = new byte[1 << 16]; long t = 0; int k; while ((k = in.read(b)) > 0) t += k; e.size = t; }
+            }
+            e.packed = phySize; add(e); packedTotal = phySize;
+        }
+
+        /** Name encoding actually used for ZIP names without the UTF-8 flag (null = 7-Zip's own decoding). */
+        public String nameCharset;
+        /**
+         * 7-Zip decodes ZIP names that lack the UTF-8 flag with the DOS code page, which garbles Chinese, Japanese,
+         * Russian... names. Re-reads the raw names from the central directory (same order as 7-Zip's items) and
+         * decodes them with the chosen charset, or a detected one.
+         */
+        void fixZipNames(String charset) {
+            if (charset != null && (charset.isEmpty() || charset.equals("7z"))) return;
+            try (ZipFile z = new ZipFile(src.channel(), name, "CP437", false)) {
+                List<ZipArchiveEntry> l = Collections.list(z.getEntries());
+                if (l.size() != in.getNumberOfItems()) return;
+                List<byte[]> raws = new ArrayList<>();
+                for (ZipArchiveEntry ze : l) if (needsDecode(ze)) raws.add(ze.getRawName());
+                if (raws.isEmpty()) return;
+                String cs = charset == null || charset.equals("auto") ? detectCharset(raws) : charset;
+                if (cs == null || !Charset.isSupported(cs)) return;
+                Map<Integer, Entry> map = indexMap();
+                for (int i = 0; i < l.size(); i++) {
+                    ZipArchiveEntry ze = l.get(i); Entry e = map.get(i);
+                    if (e == null || !needsDecode(ze)) continue;
+                    String p = cleanPath(new String(ze.getRawName(), cs));
+                    if (!p.isEmpty()) e.path = p;
+                }
+                nameCharset = cs;
+            } catch (Throwable ignore) {}
+        }
+        static boolean needsDecode(ZipArchiveEntry ze) {
+            if (ze.getGeneralPurposeBit().usesUTF8ForNames()) return false;
+            if (ze.getExtraField(UnicodePathExtraField.UPATH_ID) != null) return false;
+            byte[] r = ze.getRawName(); if (r == null) return false;
+            for (byte b : r) if (b < 0) return true;
+            return false;
+        }
+
         void add(Entry e) { entries.add(e); if (e.dir) folders++; else { files++; totalSize += e.size; } if (e.encrypted) anyEncrypted = true; }
 
         final class OpenCb implements IArchiveOpenCallback, ICryptoGetTextPassword, IArchiveOpenVolumeCallback {
@@ -270,7 +340,9 @@ public final class Engine {
                 throw new IOException("Cannot open " + src.name() + ": not an archive or damaged", e);
             }
             headersEncrypted = cb.asked;
-            ArchiveFormat f = in.getArchiveFormat(); format = f == null ? "?" : fmtName(f);
+            ArchiveFormat f = null; try { f = in.getArchiveFormat(); } catch (Throwable ignore) {}
+            format = f != null ? fmtName(f) : extFormat(effName);
+            if (format.equals("AR") && effName.toLowerCase(Locale.ROOT).endsWith(".deb")) format = "DEB";
             Object so = in.getArchiveProperty(PropID.SOLID); solid = Boolean.TRUE.equals(so);
             try { comment = in.getStringArchiveProperty(PropID.COMMENT); } catch (Throwable ignore) {}
             int n = in.getNumberOfItems(); long packed = 0; boolean havePacked = false;
@@ -298,8 +370,17 @@ public final class Engine {
             switch (f) {
                 case SEVEN_ZIP: return "7Z"; case ZIP: return "ZIP"; case RAR: return "RAR"; case RAR5: return "RAR5"; case TAR: return "TAR";
                 case GZIP: return "GZ"; case BZIP2: return "BZ2"; case ISO: return "ISO"; case UDF: return "UDF"; case CAB: return "CAB"; case LZMA: return "LZMA";
-                case SPLIT: return "SPLIT"; default: return f.name().replace('_', ' ');
+                case SPLIT: return "SPLIT"; case CHM: return "CHM"; case NSIS: return "NSIS"; case HFS: return "HFS"; case LZH: return "LZH"; case ARJ: return "ARJ";
+                case CPIO: return "CPIO"; case RPM: return "RPM"; case AR: return "AR"; case WIM: return "WIM"; case XAR: return "XAR"; case FAT: return "FAT"; case NTFS: return "NTFS"; case Z: return "Z";
+                default: return f.name().replace('_', ' ');
             }
+        }
+
+        /** Format label from the file extension when 7-Zip-JBinding has no enum value for it (DMG, VHD, ...). */
+        static String extFormat(String n) {
+            String e = n.toLowerCase(Locale.ROOT); int d = e.lastIndexOf('.'); e = d < 0 ? "" : e.substring(d + 1);
+            if (e.equals("deb")) return "DEB"; if (e.equals("msi")) return "MSI"; if (e.equals("squashfs")) return "SquashFS";
+            return e.isEmpty() ? "?" : e.toUpperCase(Locale.ROOT);
         }
 
         Entry byIndex(int idx) { for (Entry e : entries) if (e.index == idx) return e; return null; }
@@ -325,14 +406,44 @@ public final class Engine {
             if (idx != null) { sel = new HashSet<>(); for (int i : idx) sel.add(i); }
             for (Entry e : entries) if (!e.dir && (sel == null || sel.contains(e.index))) total += e.size;
             p.total(total);
+            if (cc >= 7) return runSingle(dest, strip, overwrite, p, test, r);
             if (cc != 0) return runTar(sel, dest, strip, overwrite, p, test, r);
             XCb cb = new XCb(dest, strip, overwrite, p, test, r, total);
             int[] items = idx; if (items == null) { items = new int[entries.size()]; for (int i = 0; i < items.length; i++) items[i] = entries.get(i).index; }
             try { in.extract(items, test, cb); }
-            catch (SevenZipException e) { cb.closeCur(); if (p.cancelled()) throw new Cancelled(); if (cb.needPw) throw new NeedPassword(false); throw new IOException(msg(e), e); }
+            catch (SevenZipException e) {
+                cb.closeCur(); if (p.cancelled()) throw new Cancelled(); if (cb.needPw) throw new NeedPassword(false);
+                if (!salvage) throw new IOException(msg(e), e);
+                r.failed++; r.failedNames.add(msg(e));
+            }
             cb.closeCur();
             if (cb.needPw) throw new NeedPassword(false);
             if (r.wrongPassword) throw new NeedPassword(true);
+            return r;
+        }
+
+        /** Salvage mode: keep going after errors instead of throwing (Repair). */
+        boolean salvage;
+
+        Result runSingle(Dest dest, String strip, int ow, Prog p, boolean test, Result r) throws IOException {
+            Entry e = entries.get(0); byte[] buf = new byte[1 << 16];
+            String rel = e.path; OutputStream os = null;
+            p.file(e.path, e.size, 0);
+            try (InputStream in = tarStream()) {
+                if (!test) {
+                    if (dest.exists(rel)) { if (ow == SKIP) { r.skipped++; return r; } if (ow == KEEP_BOTH) rel = uniqueName(dest, rel); }
+                    os = new BufferedOutputStream(dest.create(rel, e.mtime), 1 << 16);
+                }
+                long done = 0; int n;
+                while ((n = in.read(buf)) > 0) {
+                    if (os != null) os.write(buf, 0, n);
+                    done += n; r.bytes += n; p.done(done);
+                    p.pauseGate(); if (p.cancelled()) throw new Cancelled();
+                }
+                r.ok++; r.okPaths.add(e.path); p.file(e.path, e.size, 1);
+            } catch (Cancelled c) { throw c; }
+            catch (IOException ex) { r.failed++; r.failedNames.add(e.path + " (" + ex.getMessage() + ")"); p.file(e.path, e.size, 2); if (!salvage && test) return r; }
+            finally { if (os != null) try { os.close(); } catch (IOException ignore) {} }
             return r;
         }
 
@@ -376,7 +487,7 @@ public final class Engine {
                 closeCur();
                 if (cur == null || cur.dir) return;
                 base += cur.size;
-                if (res == ExtractOperationResult.OK) { r.ok++; p.file(cur.path, cur.size, 1); }
+                if (res == ExtractOperationResult.OK) { r.ok++; r.okPaths.add(cur.path); p.file(cur.path, cur.size, 1); }
                 else {
                     r.failed++; r.failedNames.add(cur.path + " (" + res + ")"); p.file(cur.path, cur.size, 2);
                     if (res == ExtractOperationResult.WRONG_PASSWORD || (cur.encrypted && (res == ExtractOperationResult.CRCERROR || res == ExtractOperationResult.DATAERROR))) r.wrongPassword = true;
@@ -411,7 +522,7 @@ public final class Engine {
                             done += n; r.bytes += n; p.done(base + done);
                             if ((done & 0xFFFFF) < n) { try { check(p); } catch (SevenZipException x) { throw new Cancelled(); } }
                         }
-                        r.ok++; p.file(path, e.size, 1);
+                        r.ok++; r.okPaths.add(path); p.file(path, e.size, 1);
                     } catch (Cancelled c) { throw c; }
                     catch (IOException ex) { r.failed++; r.failedNames.add(path + " (" + ex.getMessage() + ")"); p.file(path, e.size, 2); throw ex; }
                     finally { if (os != null) try { os.close(); } catch (IOException ignore) {} }
@@ -424,6 +535,7 @@ public final class Engine {
 
         /** Streams one entry (for preview and share). */
         public void extractTo(Entry e, OutputStream out, Prog p) throws IOException {
+            if (cc >= 7) { try (InputStream in = tarStream()) { copy(in, out); } return; }
             if (cc != 0) {
                 try (TarArchiveInputStream t = new TarArchiveInputStream(tarStream(), "UTF-8")) {
                     TarArchiveEntry te; byte[] b = new byte[1 << 16];
@@ -472,7 +584,9 @@ public final class Engine {
         if (f.isDirectory()) { File[] k = f.listFiles(); if (k != null) { Arrays.sort(k); for (File c : k) collect(c, p, out); } }
     }
 
-    public static final String[] FORMATS = {"7z", "zip", "tar", "tar.gz", "tar.xz", "tar.bz2"};
+    public static final String[] FORMATS = {"7z", "zip", "tar", "tar.gz", "tar.xz", "tar.bz2", "tar.zst", "tar.lz4", "zst", "lz4"};
+    /** Formats that hold exactly one file (no folder structure). */
+    public static boolean singleStream(String fmt) { return fmt.equals("zst") || fmt.equals("lz4"); }
     public static final class Opts {
         public String format = "7z"; public int level = 5; public String password; public boolean encryptNames; public long split; public int threads = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors()));
         public boolean supportsPassword() { return format.equals("7z") || format.equals("zip"); }
@@ -538,6 +652,7 @@ public final class Engine {
             switch (o.format) {
                 case "7z": create7z(items, o, vo, p, r); break;
                 case "zip": createZip(items, o, vo, p, r); break;
+                case "zst": case "lz4": createSingle(items, o, vo, p, r); break;
                 default: createTar(items, o, vo, p, r);
             }
             ok = true;
@@ -624,9 +739,31 @@ public final class Engine {
         }
     }
 
+    static int zstdLevel(int level) { int[] m = {1, 1, 2, 3, 4, 3, 6, 12, 15, 19}; return m[Math.max(0, Math.min(9, level))]; }
+    static OutputStream zstdOut(OutputStream raw, int level, int threads) throws IOException {
+        ZstdOutputStream z = new ZstdOutputStream(raw, zstdLevel(level)); z.setChecksum(true);
+        if (threads > 1) try { z.setWorkers(threads); } catch (Throwable ignore) {}
+        return z;
+    }
+    static OutputStream lz4Out(OutputStream raw, int level) throws IOException {
+        FramedLZ4CompressorOutputStream.Parameters ps = new FramedLZ4CompressorOutputStream.Parameters(FramedLZ4CompressorOutputStream.BlockSize.M4, true, false, false,
+                level >= 7 ? BlockLZ4CompressorOutputStream.createParameterBuilder().tunedForCompressionRatio().build() : BlockLZ4CompressorOutputStream.createParameterBuilder().tunedForSpeed().build());
+        return new FramedLZ4CompressorOutputStream(raw, ps);
+    }
+
+    /** .zst / .lz4 of a single file. */
+    static void createSingle(List<Item> items, Opts o, VolOut vo, Prog p, Result r) throws IOException {
+        Item one = null; for (Item i : items) if (!i.dir) { if (one != null) throw new IOException(o.format.toUpperCase(Locale.ROOT) + " holds one file. Use TAR." + o.format.toUpperCase(Locale.ROOT) + " for several files."); one = i; }
+        if (one == null) throw new IOException("Nothing to compress");
+        OutputStream raw = new BufferedOutputStream(vo.stream(), 1 << 16);
+        try (OutputStream c = o.format.equals("zst") ? zstdOut(raw, o.level, o.threads) : lz4Out(raw, o.level)) { pump(one, c, p, new long[]{0}, new byte[1 << 16]); r.ok++; }
+    }
+
     static void createTar(List<Item> items, Opts o, VolOut vo, Prog p, Result r) throws IOException {
         OutputStream raw = new BufferedOutputStream(vo.stream(), 1 << 16), c;
         switch (o.format) {
+            case "tar.zst": c = zstdOut(raw, o.level, o.threads); break;
+            case "tar.lz4": c = lz4Out(raw, o.level); break;
             case "tar.gz": { GzipParameters gp = new GzipParameters(); gp.setCompressionLevel(Math.max(1, Math.min(9, o.level))); c = new GzipCompressorOutputStream(raw, gp); break; }
             case "tar.xz": c = new XZCompressorOutputStream(raw, Math.min(6, o.level)); break; // presets above 6 need too much memory on phones
             case "tar.bz2": c = new BZip2CompressorOutputStream(raw, Math.max(1, Math.min(9, o.level))); break;
@@ -647,8 +784,329 @@ public final class Engine {
         }
     }
 
+    // ------------------------------------------------------------ v1.1 tools
+    /** 0 = 7-Zip, 1 tar.gz, 2 tar.xz, 3 tar.bz2, 4 tar, 5 tar.zst, 6 tar.lz4, 7 zst, 8 lz4. */
+    static int streamCode(String name) {
+        String ln = name.toLowerCase(Locale.ROOT);
+        if (ln.endsWith(".tar.gz") || ln.endsWith(".tgz")) return 1;
+        if (ln.endsWith(".tar.xz") || ln.endsWith(".txz")) return 2;
+        if (ln.endsWith(".tar.bz2") || ln.endsWith(".tbz2") || ln.endsWith(".tbz")) return 3;
+        if (ln.endsWith(".tar")) return 4;
+        if (ln.endsWith(".tar.zst") || ln.endsWith(".tzst") || ln.endsWith(".tar.zstd")) return 5;
+        if (ln.endsWith(".tar.lz4") || ln.endsWith(".tlz4")) return 6;
+        if (ln.endsWith(".zst") || ln.endsWith(".zstd")) return 7;
+        if (ln.endsWith(".lz4")) return 8;
+        return 0;
+    }
+
+    public static void copy(InputStream in, OutputStream o) throws IOException { byte[] b = new byte[1 << 16]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); }
+
+    /** Encodings offered for ZIP names. "auto" detects. */
+    public static final String[] NAME_CHARSETS = {"auto", "UTF-8", "CP866", "windows-1251", "GBK", "Shift_JIS", "EUC-KR", "Big5", "CP437"};
+
+    /** Guesses the code page of ZIP names written without the UTF-8 flag. Null when nothing fits. */
+    public static String detectCharset(List<byte[]> raws) {
+        if (decodesAll(raws, "UTF-8")) return "UTF-8";
+        String best = null; int bestScore = Integer.MIN_VALUE;
+        for (String cs : new String[]{"GBK", "Shift_JIS", "CP866", "windows-1251", "EUC-KR", "Big5", "CP437"}) {
+            if (!Charset.isSupported(cs) || !decodesAll(raws, cs)) continue;
+            int sc = 0;
+            for (byte[] r : raws) sc += score(new String(r, Charset.forName(cs)), r, cs);
+            if (sc > bestScore) { bestScore = sc; best = cs; }
+        }
+        return best;
+    }
+    static boolean decodesAll(List<byte[]> raws, String cs) {
+        CharsetDecoder d = Charset.forName(cs).newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT);
+        for (byte[] r : raws) { try { d.reset(); d.decode(ByteBuffer.wrap(r)); } catch (CharacterCodingException e) { return false; } }
+        return true;
+    }
+    /**
+     * How natural a decoded name looks. GBK and Shift_JIS also look at which code rows the bytes use: real Chinese and
+     * Japanese names mostly use the common (level 1) rows, text in another code page lands in rare rows.
+     */
+    static int score(String s, byte[] raw, String cs) {
+        int sc = 0;
+        if (cs.equals("GBK")) {
+            for (int i = 0; i < raw.length; i++) {
+                int b = raw[i] & 255; if (b < 0x80) continue;
+                int t = i + 1 < raw.length ? raw[i + 1] & 255 : 0; i++;
+                if (b >= 0xB0 && b <= 0xD7 && t >= 0xA1) sc += 6; else if (b >= 0xD8 && b <= 0xF7 && t >= 0xA1) sc += 1; else if (b >= 0xA1 && b <= 0xA9) sc -= 2; else sc -= 1;
+            }
+            return sc;
+        }
+        if (cs.equals("Shift_JIS")) {
+            for (int i = 0; i < raw.length; i++) {
+                int b = raw[i] & 255; if (b < 0x80) continue;
+                if (b >= 0xA1 && b <= 0xDF) { sc -= 3; continue; }            // half-width katakana: rare in names
+                i++;
+                if (b == 0x82 || b == 0x83) sc += 8; else if (b >= 0x88 && b <= 0x9F) sc += 5; else if (b >= 0xE0 && b <= 0xEA) sc += 1; else sc -= 1;
+            }
+            return sc;
+        }
+        char prev = ' ';
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < 0x80) { prev = c; continue; }
+            if (c >= 0x3040 && c <= 0x30FF) sc += 4;
+            else if (c >= 0x4E00 && c <= 0x9FFF) sc += 2;
+            else if (c >= 0xAC00 && c <= 0xD7AF) sc += 5;
+            else if (c >= 0x0430 && c <= 0x044F) sc += 3;
+            else if (c >= 0x0410 && c <= 0x042F) sc += Character.isLetter(prev) && Character.isLowerCase(prev) ? -2 : 2;
+            else if (c == 0x0401 || c == 0x0451) sc += 1;
+            else if (c >= 0x2500 && c <= 0x259F) sc -= 4;
+            else if (c >= 0x00A0 && c <= 0x00FF) sc -= 2;
+            else if (c >= 0xE000 && c <= 0xF8FF) sc -= 6;
+            else sc -= 3;
+            prev = c;
+        }
+        return sc;
+    }
+
+    /** CRC32, MD5, SHA-1, SHA-256 of a stream (hex). */
+    public static String[] hashes(InputStream in, Prog p) throws IOException {
+        try {
+            CRC32 crc = new CRC32(); MessageDigest md5 = MessageDigest.getInstance("MD5"), sha1 = MessageDigest.getInstance("SHA-1"), sha256 = MessageDigest.getInstance("SHA-256");
+            byte[] b = new byte[1 << 16]; int n; long done = 0;
+            while ((n = in.read(b)) > 0) {
+                crc.update(b, 0, n); md5.update(b, 0, n); sha1.update(b, 0, n); sha256.update(b, 0, n);
+                done += n; if (p != null) { p.done(done); p.pauseGate(); if (p.cancelled()) throw new Cancelled(); }
+            }
+            return new String[]{String.format(Locale.ROOT, "%08X", crc.getValue()), hex(md5.digest()), hex(sha1.digest()), hex(sha256.digest())};
+        } catch (java.security.NoSuchAlgorithmException e) { throw new IOException(e); }
+    }
+    static String hex(byte[] d) { StringBuilder sb = new StringBuilder(); for (byte x : d) sb.append(String.format(Locale.ROOT, "%02x", x & 255)); return sb.toString(); }
+
+    /** ZIP archive comment (zip4j). */
+    public static String zipComment(File f) throws IOException {
+        try (net.lingala.zip4j.ZipFile z = new net.lingala.zip4j.ZipFile(f)) { String c = z.getComment(); return c == null ? "" : c; }
+    }
+    public static void setZipComment(File f, String comment) throws IOException {
+        try (net.lingala.zip4j.ZipFile z = new net.lingala.zip4j.ZipFile(f)) { z.setComment(comment == null ? "" : comment); }
+    }
+
+    /** First password of the list that opens the archive and decrypts a file, or null. */
+    public static String findPassword(Src src, String charset, List<String> pws) {
+        for (String pw : pws) {
+            if (pw == null || pw.isEmpty()) continue;
+            try (Arc a = Arc.open(src, pw, charset)) {
+                if (!a.anyEncrypted && !a.headersEncrypted) return null;
+                Entry small = null;
+                for (Entry e : a.entries) if (!e.dir && e.encrypted && (small == null || e.size < small.size)) small = e;
+                if (small != null) a.extractTo(small, new OutputStream() { public void write(int b) {} public void write(byte[] b, int o, int l) {} }, null);
+                return pw;
+            } catch (IOException e) { /* wrong: next */ }
+        }
+        return null;
+    }
+
+    /** Prog that adds a fixed offset (multi-phase work). */
+    static Prog offset(final Prog p, final long base) {
+        return new Prog() {
+            public void total(long b) {}
+            public void done(long b) { p.done(base + b); }
+            public void file(String path, long size, int st) { p.file(path, size, st); }
+            public boolean cancelled() { return p.cancelled(); }
+            public void pauseGate() { p.pauseGate(); }
+        };
+    }
+    static Prog quiet(final Prog p) {
+        return new Prog() {
+            public void total(long b) {} public void done(long b) {} public void file(String a, long s, int st) {}
+            public boolean cancelled() { return p.cancelled(); } public void pauseGate() { p.pauseGate(); }
+        };
+    }
+
+    // ------------------------------------------------------------ repair (salvage)
+    /** Extracts every readable file of a damaged archive into dest. Throws only for cancel / password / unknown data. */
+    public static Result salvage(Src src, String pw, Dest dest, Prog p) throws IOException {
+        if (p == null) p = new NoProg();
+        Arc a;
+        try { a = Arc.open(src, pw); }
+        catch (NeedPassword e) { throw e; }
+        catch (IOException e) { a = null; }
+        if (a != null) {
+            try {
+                a.salvage = true;
+                Result r;
+                try { r = a.extract(null, dest, "", KEEP_BOTH, p); }
+                catch (Cancelled | NeedPassword c) { throw c; }
+                catch (IOException e) { r = new Result(); r.failed++; r.failedNames.add(e.getMessage()); }
+                if (a.cc == 0 && r.failed > 0) {
+                    int tries = 0;
+                    for (Entry e : a.entries) {
+                        if (e.dir || r.okPaths.contains(e.path) || tries++ > 2000) continue;
+                        if (p.cancelled()) throw new Cancelled();
+                        try { Result one = a.extract(new int[]{e.index}, dest, "", OVERWRITE, quiet(p)); if (one.ok > 0) { r.ok += one.ok; r.okPaths.add(e.path); } }
+                        catch (Cancelled c) { throw c; } catch (IOException ignore) {}
+                    }
+                    r.failedNames.clear(); r.failed = 0;
+                    for (Entry e : a.entries) if (!e.dir && !r.okPaths.contains(e.path)) { r.failed++; if (r.failedNames.size() < 50) r.failedNames.add(e.path); }
+                }
+                return r;
+            } finally { a.close(); }
+        }
+        Result r = new Result();
+        byte[] head = new byte[4];
+        try (InputStream in = src.stream()) { int n = in.read(head); if (n < 4) head = new byte[4]; }
+        int cc = streamCode(src.name());
+        if (head[0] == 'P' && head[1] == 'K') { zipStreamSalvage(src, dest, p, r); return r; }
+        if (cc >= 1 && cc <= 6) { Arc t = new Arc(src); t.cc = cc; t.salvage = true; tarStreamSalvage(t, dest, p, r); return r; }
+        throw new IOException("Not a supported archive or too damaged to read");
+    }
+
+    /** Reads ZIP local headers front to back, so files before a damaged or missing central directory still come out. */
+    static void zipStreamSalvage(Src src, Dest dest, Prog p, Result r) throws IOException {
+        byte[] buf = new byte[1 << 16];
+        try (ZipArchiveInputStream z = new ZipArchiveInputStream(new BufferedInputStream(src.stream(), 1 << 16), "UTF-8", true, true)) {
+            ZipArchiveEntry e;
+            while (true) {
+                try { e = z.getNextZipEntry(); } catch (IOException ex) { r.failed++; r.failedNames.add("(" + ex.getMessage() + ")"); break; }
+                if (e == null) break;
+                String rel = cleanPath(e.getName()); if (rel.isEmpty()) continue;
+                if (e.isDirectory()) { dest.mkdir(rel); continue; }
+                if (!z.canReadEntryData(e)) { r.failed++; r.failedNames.add(rel + " (encrypted or unsupported)"); continue; }
+                p.file(rel, Math.max(0, e.getSize()), 0);
+                String out = dest.exists(rel) ? uniqueName(dest, rel) : rel;
+                boolean ok = false;
+                try (OutputStream o = new BufferedOutputStream(dest.create(out, e.getTime()), 1 << 16)) {
+                    int n; while ((n = z.read(buf)) > 0) { o.write(buf, 0, n); r.bytes += n; p.done(r.bytes); p.pauseGate(); if (p.cancelled()) throw new Cancelled(); }
+                    ok = true;
+                } catch (Cancelled c) { throw c; } catch (IOException ex) { r.failed++; r.failedNames.add(rel + " (" + ex.getMessage() + ")"); }
+                if (ok) { r.ok++; r.okPaths.add(rel); p.file(rel, e.getSize(), 1); } else { p.file(rel, e.getSize(), 2); break; }
+            }
+        }
+    }
+    static void tarStreamSalvage(Arc t, Dest dest, Prog p, Result r) throws IOException {
+        byte[] buf = new byte[1 << 16];
+        try (TarArchiveInputStream in = new TarArchiveInputStream(t.tarStream(), "UTF-8")) {
+            TarArchiveEntry e;
+            while (true) {
+                try { e = in.getNextTarEntry(); } catch (IOException ex) { r.failed++; r.failedNames.add("(" + ex.getMessage() + ")"); break; }
+                if (e == null) break;
+                String rel = cleanPath(e.getName()); if (rel.isEmpty()) continue;
+                if (e.isDirectory()) { dest.mkdir(rel); continue; }
+                p.file(rel, e.getSize(), 0);
+                String out = dest.exists(rel) ? uniqueName(dest, rel) : rel;
+                long got = 0; boolean ok = false;
+                try (OutputStream o = new BufferedOutputStream(dest.create(out, e.getModTime().getTime()), 1 << 16)) {
+                    int n; while ((n = in.read(buf)) > 0) { o.write(buf, 0, n); got += n; r.bytes += n; p.done(r.bytes); if (p.cancelled()) throw new Cancelled(); }
+                    ok = got == e.getSize();
+                } catch (Cancelled c) { throw c; } catch (IOException ex) { r.failedNames.add(rel + " (" + ex.getMessage() + ")"); }
+                if (ok) { r.ok++; r.okPaths.add(rel); p.file(rel, e.getSize(), 1); } else { r.failed++; p.file(rel, e.getSize(), 2); break; }
+            }
+        } catch (Cancelled c) { throw c; } catch (IOException ex) { r.failed++; r.failedNames.add(ex.getMessage()); }
+    }
+
+    // ------------------------------------------------------------ edit inside archives (rewrite)
+    public static final class Edit {
+        public static final int ADD = 0, DELETE = 1, RENAME = 2, MKDIR = 3;
+        public final int kind; public final String path, to; public final List<Item> items;
+        Edit(int k, String path, String to, List<Item> items) { kind = k; this.path = cleanPath(path); this.to = to; this.items = items; }
+        /** items carry their full path inside the archive; an existing file with the same path is replaced. */
+        public static Edit add(List<Item> items) { return new Edit(ADD, "", null, items); }
+        public static Edit delete(String path) { return new Edit(DELETE, path, null, null); }
+        /** Renames path to newName (same folder). */
+        public static Edit rename(String path, String newName) { return new Edit(RENAME, path, newName, null); }
+        public static Edit mkdir(String path) { return new Edit(MKDIR, path, null, null); }
+    }
+
+    /** Format string for Opts when an opened archive can be rewritten, else null. */
+    public static String editFormat(Arc a) {
+        switch (a.format) {
+            case "7Z": return "7z"; case "ZIP": return "zip"; case "TAR": return "tar"; case "TAR.GZ": return "tar.gz"; case "TAR.XZ": return "tar.xz";
+            case "TAR.BZ2": return "tar.bz2"; case "TAR.ZST": return "tar.zst"; case "TAR.LZ4": return "tar.lz4";
+            default: return null;
+        }
+    }
+
+    /**
+     * Changes an archive file in place: unpacks it into work/, applies the edits, packs it again with the same
+     * format and password (and hidden names for 7z), then swaps the new file in. The original stays untouched on failure.
+     */
+    public static Result edit(File arcFile, String pw, String charset, List<Edit> edits, File work, Prog p) throws IOException {
+        if (p == null) p = new NoProg();
+        File x = new File(work, "x"); deleteTree(x); if (!x.mkdirs()) throw new IOException("Cannot create " + x);
+        String fmt; boolean hidden, locked; String comment = null;
+        try {
+            try (Arc a = Arc.open(new FileSrc(arcFile), pw, charset)) {
+                if (a.multiVolume || a.vols != null) throw new IOException("Split archives can't be edited");
+                fmt = editFormat(a);
+                if (fmt == null) throw new IOException(a.format + " archives can't be changed. Editing works for 7z, ZIP and TAR archives.");
+                hidden = a.headersEncrypted; locked = a.anyEncrypted || a.headersEncrypted;
+                if (locked && pw == null) throw new NeedPassword(false);
+                long add = 0; for (Edit e : edits) if (e.items != null) for (Item i : e.items) if (!i.dir) add += i.size;
+                p.total(a.totalSize * 2 + add);
+                Result r1 = a.extract(null, new FileDest(x), "", OVERWRITE, p);
+                if (!r1.success()) throw new IOException("Some files could not be read: " + (r1.failedNames.isEmpty() ? "" : r1.failedNames.get(0)));
+                if (fmt.equals("zip")) try { comment = zipComment(arcFile); } catch (Throwable ignore) {}
+                p = offset(p, a.totalSize);
+            }
+            Map<String, Item> added = new LinkedHashMap<>();
+            for (Edit e : edits) {
+                switch (e.kind) {
+                    case Edit.DELETE: {
+                        File f = new File(x, e.path); boolean inAdded = removePrefix(added, e.path);
+                        if (!f.exists() && !inAdded) throw new IOException("Not found: " + e.path);
+                        deleteTree(f); break;
+                    }
+                    case Edit.RENAME: {
+                        String nn = e.to == null ? "" : e.to.trim();
+                        if (nn.isEmpty() || nn.contains("/") || nn.contains("\\") || nn.equals(".") || nn.equals("..")) throw new IOException("Invalid name: " + nn);
+                        int s = e.path.lastIndexOf('/'); String np = (s < 0 ? "" : e.path.substring(0, s + 1)) + nn;
+                        File f = new File(x, e.path), t = new File(x, np);
+                        if (t.exists() || added.containsKey(np)) throw new IOException("Already exists: " + nn);
+                        if (!f.exists() && !added.containsKey(e.path) && !hasPrefix(added, e.path)) throw new IOException("Not found: " + e.path);
+                        if (f.exists() && !f.renameTo(t)) throw new IOException("Cannot rename " + e.path);
+                        Map<String, Item> moved = new LinkedHashMap<>();
+                        for (Map.Entry<String, Item> it : added.entrySet()) {
+                            String k = it.getKey(); Item v = it.getValue();
+                            if (k.equals(e.path) || k.startsWith(e.path + "/")) { String nk = np + k.substring(e.path.length()); moved.put(nk, new Item(nk, v.dir, v.size, v.mtime, v.opener, v.file)); }
+                            else moved.put(k, v);
+                        }
+                        added = moved; break;
+                    }
+                    case Edit.MKDIR: { File f = new File(x, e.path); if (!f.isDirectory() && !f.mkdirs()) throw new IOException("Cannot create " + e.path); break; }
+                    default: for (Item i : e.items) { added.put(i.path, i); File old = new File(x, i.path); if (old.isFile() && !i.dir) old.delete(); }
+                }
+            }
+            Map<String, Item> all = new LinkedHashMap<>();
+            File[] kids = x.listFiles(); List<Item> base = new ArrayList<>();
+            if (kids != null) { Arrays.sort(kids); for (File k : kids) collect(k, "", base); }
+            for (Item i : base) all.put(i.path, i);
+            for (Item i : added.values()) {
+                String par = i.path; int s;
+                while ((s = par.lastIndexOf('/')) > 0) { par = par.substring(0, s); if (!all.containsKey(par)) all.put(par, new Item(par, true, 0, i.mtime, null, null)); }
+                all.put(i.path, i);
+            }
+            Opts o = new Opts(); o.format = fmt; o.level = 5; o.password = locked ? pw : null; o.encryptNames = hidden && fmt.equals("7z");
+            File dir = arcFile.getParentFile(); String tmpName = "." + arcFile.getName() + ".sinduk-new";
+            File neu = new File(dir, tmpName); neu.delete();
+            Result r;
+            try { r = create(new ArrayList<>(all.values()), o, dirFactory(dir), tmpName, p); }
+            catch (IOException e) { neu.delete(); throw e; }
+            File bak = new File(dir, "." + arcFile.getName() + ".sinduk-old");
+            bak.delete();
+            if (!arcFile.renameTo(bak)) { neu.delete(); throw new IOException("Cannot replace " + arcFile.getName()); }
+            if (!neu.renameTo(arcFile)) { bak.renameTo(arcFile); neu.delete(); throw new IOException("Cannot replace " + arcFile.getName()); }
+            bak.delete();
+            if (comment != null && !comment.isEmpty()) try { setZipComment(arcFile, comment); } catch (Throwable ignore) {}
+            r.outputs.clear(); r.outputs.add(arcFile.getName());
+            return r;
+        } finally { deleteTree(x); }
+    }
+    static boolean removePrefix(Map<String, Item> m, String p) {
+        boolean any = false;
+        for (Iterator<String> it = m.keySet().iterator(); it.hasNext(); ) { String k = it.next(); if (k.equals(p) || k.startsWith(p + "/")) { it.remove(); any = true; } }
+        return any;
+    }
+    static boolean hasPrefix(Map<String, Item> m, String p) { for (String k : m.keySet()) if (k.startsWith(p + "/")) return true; return false; }
+    public static void deleteTree(File f) { File[] k = f.isDirectory() ? f.listFiles() : null; if (k != null) for (File c : k) deleteTree(c); f.delete(); }
+
     // ------------------------------------------------------------------ helpers
-    static final String[] ARCHIVE_EXT = {"zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "tbz2", "tbz", "xz", "txz", "lzma", "iso", "cab", "arj", "lzh", "lha", "wim", "cpio", "rpm", "deb", "dmg", "jar", "apk", "xpi", "z", "udf", "vhd", "chm", "msi", "squashfs", "001", "zipx", "ar", "xar", "hfs", "img"};
+    static final String[] ARCHIVE_EXT = {"zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "tbz2", "tbz", "xz", "txz", "lzma", "iso", "cab", "arj", "lzh", "lha", "wim", "swm", "esd",
+            "cpio", "rpm", "deb", "dmg", "jar", "xpi", "z", "taz", "udf", "vhd", "vhdx", "vmdk", "vdi", "qcow", "qcow2", "chm", "chi", "chq", "chw", "hxs", "lit", "msi", "msp", "squashfs", "cramfs",
+            "001", "zipx", "ar", "xar", "pkg", "hfs", "img", "fat", "ntfs", "mbr", "gpt", "nsis", "zst", "zstd", "tzst", "lz4", "tlz4", "ihex", "aar", "war", "ear", "ipa"};
     public static boolean isArchiveName(String n) {
         String l = n.toLowerCase(Locale.ROOT);
         if (l.matches(".+\\.part0*1\\.rar$")) return true;

@@ -12,9 +12,36 @@ final class L {
 
     /** Returns Bangla for the English text when Bangla is on and a translation exists. */
     static String t(String en) { if (!bn) return en; String b = B.get(en); return b == null ? en : b; }
-    static String f(String en, Object... a) { return String.format(java.util.Locale.US, t(en), a); }
+    /** Formatted label; in Bangla, numbers come out in Bangla digits (file names and other text stay as they are). */
+    static String f(String en, Object... a) {
+        String tpl = t(en);
+        if (bn) { tpl = tpl.replace("%d", "%s"); Object[] b = new Object[a.length]; for (int i = 0; i < a.length; i++) b[i] = a[i] instanceof Number ? Fmt.bnDigits(String.valueOf(a[i])) : a[i]; a = b; }
+        return String.format(java.util.Locale.US, tpl, a);
+    }
 
     private static void b(String en, String bn) { B.put(en, bn); }
+
+    /** Engine error messages (English, from Engine / FileOps) shown in Bangla when the app is in Bangla. */
+    static String err(String m) {
+        if (!bn || m == null) return m;
+        String[][] pre = {
+            {"Cannot open ", "খোলা যাচ্ছে না: "}, {"Cannot create ", "বানানো যাচ্ছে না: "}, {"Cannot rename ", "নাম বদলানো যাচ্ছে না: "}, {"Cannot replace ", "বদলানো যাচ্ছে না: "},
+            {"Cannot write ", "লেখা যাচ্ছে না: "}, {"Cannot read ", "পড়া যাচ্ছে না: "}, {"Write failed: ", "লেখা ব্যর্থ: "}, {"Read failed: ", "পড়া ব্যর্থ: "},
+            {"Not found: ", "পাওয়া যায়নি: "}, {"Already exists: ", "আগে থেকেই আছে: "}, {"Invalid name: ", "ভুল নাম: "}, {"Unsafe path: ", "অনিরাপদ পাথ: "},
+            {"Some files could not be read: ", "কিছু ফাইল পড়া গেল না: "}, {"Extraction failed: ", "এক্সট্র্যাক্ট ব্যর্থ: "}, {"Can't put a folder inside itself: ", "ফোল্ডার নিজের ভেতরে রাখা যায় না: "},
+        };
+        for (String[] p : pre) if (m.startsWith(p[0])) return p[1] + m.substring(p[0].length()).replace(": not an archive or damaged", " — আর্কাইভ নয় বা নষ্ট");
+        String[][] whole = {
+            {"Split archives can't be edited", "ভাগ করা আর্কাইভ বদলানো যায় না"}, {"Not a supported archive or too damaged to read", "সমর্থিত আর্কাইভ নয়, অথবা পড়ার মতো অবস্থায় নেই"},
+            {"Nothing to compress", "কম্প্রেস করার মতো কিছু নেই"}, {"Cancelled", "বাতিল হয়েছে"}, {"Wrong password", "ভুল পাসওয়ার্ড"}, {"Password needed", "পাসওয়ার্ড লাগবে"},
+            {"Download incomplete", "ডাউনলোড অসম্পূর্ণ"},
+        };
+        for (String[] w : whole) if (m.equals(w[0])) return w[1];
+        if (m.endsWith("archives can't be changed. Editing works for 7z, ZIP and TAR archives.")) return m.substring(0, m.indexOf(' ')) + " আর্কাইভ বদলানো যায় না। বদলানো যায় শুধু 7z, ZIP ও TAR আর্কাইভে।";
+        if (m.contains(" holds one file. Use TAR.")) return t("ZST and LZ4 pack one file. For several files use TAR.ZST or TAR.LZ4, or turn on each item to its own archive.");
+        if (m.matches("\\d+ file\\(s\\) failed[\\s\\S]*")) return m.replaceFirst("(\\d+) file\\(s\\) failed", "$1টি ফাইল ব্যর্থ");
+        return m;
+    }
     static {
         b("Home", "হোম"); b("Browse", "ব্রাউজ"); b("Create", "তৈরি"); b("Tools", "টুলস"); b("Settings", "সেটিংস");
         b("Good morning", "শুভ সকাল"); b("Good afternoon", "শুভ দুপুর"); b("Good evening", "শুভ সন্ধ্যা"); b("Good night", "শুভ রাত্রি");
@@ -55,5 +82,269 @@ final class L {
         b("Sinduk needs All files access to open archives in any folder and save extracted files next to them. Nothing leaves your phone.",
           "যেকোনো ফোল্ডারের আর্কাইভ খুলতে আর এক্সট্র্যাক্ট করা ফাইল পাশে রাখতে সিন্দুকের সব ফাইলের অনুমতি লাগবে। কোনো কিছু ফোনের বাইরে যায় না।");
         b("Pick files instead", "এর বদলে ফাইল বাছুন");
+    }
+    /** v1.1 strings. */
+    static {
+        b("%d archives", "%dটি আর্কাইভ");
+        b("%d archives, named after each item", "%dটি আর্কাইভ, প্রতিটির নাম আইটেমের নামে");
+        b("%d damaged", "%dটি নষ্ট");
+        b("%d file(s) failed", "%dটি ফাইল ব্যর্থ");
+        b("%d files", "%dটি ফাইল");
+        b("%d files OK", "%dটি ফাইল ঠিক আছে");
+        b("%d files saved", "%dটি ফাইল উদ্ধার হয়েছে");
+        b("%d files will be removed from %s. This can't be undone.", "%dটি ফাইল %s থেকে মুছে যাবে। এটা আর ফেরানো যাবে না।");
+        b("%d files with the same name will be replaced.", "একই নামের %dটি ফাইল বদলে যাবে।");
+        b("%d files, %d folders", "%dটি ফাইল, %dটি ফোল্ডার");
+        b("%d folders with everything inside", "%dটি ফোল্ডার, ভেতরের সবকিছুসহ");
+        b("%d found", "%dটি পাওয়া গেছে");
+        b("%d items", "%dটি আইটেম");
+        b("%d items with the same name in this folder", "এই ফোল্ডারে একই নামের %dটি আইটেম আছে");
+        b("%d of %d files", "%d / %dটি ফাইল");
+        b("%d ready to copy", "%dটি কপির জন্য তৈরি");
+        b("%d ready to move", "%dটি সরানোর জন্য তৈরি");
+        b("%d saved", "%dটি সেভ করা");
+        b("%d selected", "%dটি নির্বাচিত");
+        b("%d skipped", "%dটি বাদ");
+        b("%d to copy", "%dটি কপি হবে");
+        b("%d to move", "%dটি সরানো হবে");
+        b("%d volumes", "%dটি ভলিউম");
+        b("%d waiting", "%dটি অপেক্ষায়");
+        b("%d%% ratio", "%d%% অনুপাত");
+        b("%s was changed in another app. Put the new version into the archive?", "%s অন্য অ্যাপে বদলানো হয়েছে। নতুন সংস্করণটি আর্কাইভে রাখবেন?");
+        b("7-Zip-JBinding (LGPL, 7-Zip by Igor Pavlov; unRAR restriction applies), Apache Commons Compress, XZ for Java, zip4j (Apache 2.0), zstd-jni (BSD). Icons: Lucide (ISC). Fonts: Inter, Tiro Bangla (OFL).", "7-Zip-JBinding (LGPL, ইগর পাভলভের 7-Zip; unRAR শর্ত প্রযোজ্য), Apache Commons Compress, XZ for Java, zip4j (Apache 2.0), zstd-jni (BSD)। আইকন: Lucide (ISC)। ফন্ট: Inter, Tiro Bangla (OFL)।");
+        b("7z, ZIP, TAR, ZST and more", "7z, ZIP, TAR, ZST আরও অনেক");
+        b("A file or folder with this name already exists", "এই নামে ফাইল বা ফোল্ডার আগে থেকেই আছে");
+        b("A folder can't go inside itself.", "কোনো ফোল্ডার নিজের ভেতরে যেতে পারে না।");
+        b("A queue that runs in the background", "ব্যাকগ্রাউন্ডে একটার পর একটা চলবে");
+        b("AES-256 encryption. RAR is extract-only: it is a closed format.", "AES-256 এনক্রিপশন। RAR শুধু খোলা যায়: এটি একটি বন্ধ ফরম্যাট।");
+        b("AES-256 passwords for 7z and ZIP", "7z ও ZIP এ AES-256 পাসওয়ার্ড");
+        b("AES-256 · file names hidden", "AES-256 · ফাইলের নাম লুকানো");
+        b("Access", "অনুমতি");
+        b("Add", "যোগ করুন");
+        b("Add a folder", "ফোল্ডার যোগ করুন");
+        b("Add a password", "পাসওয়ার্ড যোগ করুন");
+        b("Add to archive", "আর্কাইভে যোগ করুন");
+        b("Add to favourites", "প্রিয়তে রাখুন");
+        b("Adding a folder needs All files access.", "ফোল্ডার যোগ করতে সব ফাইলের অনুমতি লাগবে।");
+        b("All", "সব");
+        b("All storage", "পুরো স্টোরেজ");
+        b("Any size", "যেকোনো সাইজ");
+        b("App info and install", "অ্যাপের তথ্য ও ইনস্টল");
+        b("App package", "অ্যাপ প্যাকেজ");
+        b("Archive", "আর্কাইভ");
+        b("Archive comment", "আর্কাইভের মন্তব্য");
+        b("Archive file", "আর্কাইভ ফাইল");
+        b("Audio", "অডিও");
+        b("Automatic", "স্বয়ংক্রিয়");
+        b("Binary file. Use Open with to view it in another app.", "এটি বাইনারি ফাইল। অন্য অ্যাপে দেখতে \"অন্য অ্যাপে খুলুন\" চাপুন।");
+        b("CRC check without writing files", "ফাইল না লিখে CRC যাচাই");
+        b("Changes can go back into the archive", "বদলগুলো আর্কাইভে ফেরত যেতে পারে");
+        b("Checksums", "চেকসাম");
+        b("Chinese", "চীনা");
+        b("Chinese Traditional", "চীনা (প্রথাগত)");
+        b("Comment", "মন্তব্য");
+        b("Compare with", "মিলিয়ে দেখুন");
+        b("Compress each separately", "প্রতিটি আলাদা কম্প্রেস");
+        b("Compress files", "ফাইল কম্প্রেস");
+        b("Contains", "ভেতরে আছে");
+        b("Copy", "কপি");
+        b("Copying", "কপি হচ্ছে");
+        b("Couldn't create a folder here.", "এখানে ফোল্ডার বানানো গেল না।");
+        b("Couldn't rename it here.", "এখানে নাম বদলানো গেল না।");
+        b("Counted in the background", "ব্যাকগ্রাউন্ডে হিসাব হয়");
+        b("Custom", "নিজের মতো");
+        b("Cut", "কাট");
+        b("Delete", "মুছুন");
+        b("Delete all", "সব মুছুন");
+        b("Delete all passwords?", "সব পাসওয়ার্ড মুছবেন?");
+        b("Delete archive after extracting", "এক্সট্র্যাক্টের পর আর্কাইভ মুছুন");
+        b("Delete archives after extracting", "এক্সট্র্যাক্টের পর আর্কাইভগুলো মুছুন");
+        b("Delete for good?", "চিরতরে মুছবেন?");
+        b("Delete from archive", "আর্কাইভ থেকে মুছুন");
+        b("Delete the old archive after converting", "রূপান্তরের পর পুরনো আর্কাইভ মুছুন");
+        b("Deleted files can't be brought back.", "মুছে ফেলা ফাইল আর ফেরানো যাবে না।");
+        b("Deleting", "মোছা হচ্ছে");
+        b("Documents", "ডকুমেন্টস");
+        b("Downloads", "ডাউনলোড");
+        b("Each into its own folder", "প্রতিটি নিজের ফোল্ডারে");
+        b("Each item to its own archive", "প্রতিটি আইটেম আলাদা আর্কাইভে");
+        b("Email", "ইমেইল");
+        b("Encrypted files", "এনক্রিপ্ট করা ফাইল");
+        b("Encrypted with the Android Keystore", "অ্যান্ড্রয়েড কি-স্টোরে এনক্রিপ্ট করা");
+        b("Encryption", "এনক্রিপশন");
+        b("Every archive on this phone", "ফোনের সব আর্কাইভ");
+        b("Everything into a folder", "সব ফাইল একটি ফোল্ডারে");
+        b("Extract %d archives", "%dটি আর্কাইভ এক্সট্র্যাক্ট");
+        b("Extract archives", "আর্কাইভ এক্সট্র্যাক্ট");
+        b("Extract several archives", "একসাথে অনেক আর্কাইভ এক্সট্র্যাক্ট");
+        b("Extract, Compress, Files and Find in one tap", "এক ছোঁয়ায় এক্সট্র্যাক্ট, কম্প্রেস, ফাইল ও খোঁজা");
+        b("Extracting several archives needs All files access.", "একসাথে অনেক আর্কাইভ এক্সট্র্যাক্ট করতে সব ফাইলের অনুমতি লাগবে।");
+        b("Fast", "দ্রুত");
+        b("File changed", "ফাইল বদলেছে");
+        b("File name encoding", "ফাইলের নামের এনকোডিং");
+        b("File name, or *.pdf", "ফাইলের নাম, বা *.pdf");
+        b("Find", "খুঁজুন");
+        b("Find in text", "লেখায় খুঁজুন");
+        b("Fixes garbled names in ZIPs made on older Windows PCs", "পুরনো উইন্ডোজ পিসিতে বানানো ZIP এর এলোমেলো নাম ঠিক করে");
+        b("Folder named after the archive", "আর্কাইভের নামে ফোল্ডার");
+        b("Folder sizes", "ফোল্ডারের সাইজ");
+        b("Folders", "ফোল্ডার");
+        b("Format, sizes, ratio, encryption", "ফরম্যাট, সাইজ, অনুপাত, এনক্রিপশন");
+        b("GitHub issues", "GitHub ইস্যু");
+        b("Hidden", "লুকানো");
+        b("Home screen widget", "হোম স্ক্রিন উইজেট");
+        b("Images", "ছবি");
+        b("Info", "তথ্য");
+        b("Install", "ইনস্টল");
+        b("Instead of one archive for everything", "সবকিছুর জন্য একটি আর্কাইভের বদলে");
+        b("Into", "যাবে");
+        b("Japanese", "জাপানি");
+        b("Korean", "কোরিয়ান");
+        b("Locked", "লক করা");
+        b("Made for", "যার জন্য বানানো");
+        b("Max", "সর্বোচ্চ");
+        b("Maximum", "সর্বোচ্চ");
+        b("Method", "পদ্ধতি");
+        b("Modified", "পরিবর্তনের সময়");
+        b("More", "আরও");
+        b("Moving", "সরানো হচ্ছে");
+        b("Name encoding", "নামের এনকোডিং");
+        b("Names can't contain /", "নামে / থাকতে পারবে না");
+        b("Names that start with a dot", "যেসব নাম ডট দিয়ে শুরু");
+        b("Needs", "লাগবে");
+        b("New folder", "নতুন ফোল্ডার");
+        b("Next to each archive", "প্রতিটি আর্কাইভের পাশে");
+        b("No", "না");
+        b("No app can open this file", "এই ফাইল খোলার মতো কোনো অ্যাপ নেই");
+        b("No errors found", "কোনো সমস্যা নেই");
+        b("No file picker found", "ফাইল বাছার অ্যাপ পাওয়া যায়নি");
+        b("No folder picker found", "ফোল্ডার বাছার অ্যাপ পাওয়া যায়নি");
+        b("No match", "মেলেনি");
+        b("No password in this format. Use 7z or ZIP", "এই ফরম্যাটে পাসওয়ার্ড হয় না। 7z বা ZIP নিন");
+        b("No saved passwords", "কোনো সেভ করা পাসওয়ার্ড নেই");
+        b("None", "নেই");
+        b("None yet", "এখনো নেই");
+        b("Normal", "সাধারণ");
+        b("Not a valid app package", "সঠিক অ্যাপ প্যাকেজ নয়");
+        b("Nothing could be saved from this archive", "এই আর্কাইভ থেকে কিছুই উদ্ধার করা গেল না");
+        b("Nothing found", "কিছু পাওয়া যায়নি");
+        b("Nothing yet. Extract or compress something.", "এখনো কোনো কাজ হয়নি। কিছু এক্সট্র্যাক্ট বা কম্প্রেস করুন।");
+        b("On every locked archive, before asking", "প্রতিটি লক করা আর্কাইভে, জিজ্ঞেস করার আগে");
+        b("One after another", "একটার পর একটা");
+        b("One archive per item", "প্রতিটি আইটেমের জন্য একটি আর্কাইভ");
+        b("Only 7z can hide names", "শুধু 7z নাম লুকাতে পারে");
+        b("Only when every file came out fine", "শুধু যদি সব ফাইল ঠিকমতো বের হয়");
+        b("Open a folder, then paste", "একটি ফোল্ডার খুলে পেস্ট করুন");
+        b("Open as archive", "আর্কাইভ হিসেবে খুলুন");
+        b("Open source · MIT", "ওপেন সোর্স · MIT");
+        b("Open with", "অন্য অ্যাপে খুলুন");
+        b("Open with another app", "অন্য অ্যাপে খুলুন");
+        b("Optional", "ঐচ্ছিক");
+        b("Original size", "আসল সাইজ");
+        b("Packed size", "প্যাকড সাইজ");
+        b("Passwords", "পাসওয়ার্ড");
+        b("Passwords that open an archive are saved here", "যে পাসওয়ার্ডে আর্কাইভ খোলে তা এখানে সেভ হয়");
+        b("Paste a checksum", "একটি চেকসাম পেস্ট করুন");
+        b("Paste here", "এখানে পেস্ট");
+        b("Path copied", "পাথ কপি হয়েছে");
+        b("Paused", "থামানো আছে");
+        b("Pinch or double-tap to zoom", "জুম করতে দুই আঙুলে টানুন বা দুবার ট্যাপ করুন");
+        b("Projects & code", "প্রজেক্ট ও কোড");
+        b("Properties", "বৈশিষ্ট্য");
+        b("RAR can be opened and extracted, not created: RAR is a closed format that only WinRAR may write.", "RAR শুধু খোলা ও এক্সট্র্যাক্ট করা যায় — RAR একটি বন্ধ ফরম্যাট, তাই কেউই বৈধভাবে RAR বানাতে পারে না।");
+        b("Ratio", "অনুপাত");
+        b("Read", "পড়া");
+        b("Reading the app…", "অ্যাপটি পড়া হচ্ছে…");
+        b("Remember passwords", "পাসওয়ার্ড মনে রাখুন");
+        b("Remove", "সরান");
+        b("Remove from favourites", "প্রিয় থেকে সরান");
+        b("Rename", "নাম বদলান");
+        b("Repair", "মেরামত");
+        b("Repair archive", "আর্কাইভ মেরামত");
+        b("Repair can save the readable files of a damaged archive.", "মেরামত করে নষ্ট আর্কাইভের পড়া যায় এমন ফাইলগুলো উদ্ধার করা যায়।");
+        b("Repairing", "মেরামত হচ্ছে");
+        b("Russian DOS", "রুশ DOS");
+        b("Russian Windows", "রুশ উইন্ডোজ");
+        b("SD card", "SD কার্ড");
+        b("Save", "সেভ করুন");
+        b("Save comment", "মন্তব্য সেভ করুন");
+        b("Save every readable file", "পড়া যায় এমন সব ফাইল উদ্ধার");
+        b("Save every readable file of a damaged archive", "নষ্ট আর্কাইভের পড়া যায় এমন সব ফাইল উদ্ধার");
+        b("Saved passwords", "সেভ করা পাসওয়ার্ড");
+        b("Saved passwords will be removed from this phone.", "সেভ করা পাসওয়ার্ডগুলো এই ফোন থেকে মুছে যাবে।");
+        b("Search", "খুঁজুন");
+        b("Searching…", "খোঁজা হচ্ছে…");
+        b("Select all", "সব নির্বাচন");
+        b("Share archive", "আর্কাইভ শেয়ার");
+        b("Shortcuts", "শর্টকাট");
+        b("Show hidden files", "লুকানো ফাইল দেখান");
+        b("Sinduk for Android", "অ্যান্ড্রয়েডের জন্য সিন্দুক");
+        b("Solid", "সলিড");
+        b("Some names already exist", "কিছু নাম আগে থেকেই আছে");
+        b("Star on GitHub", "GitHub এ স্টার দিন");
+        b("Starting…", "শুরু হচ্ছে…");
+        b("Store", "স্টোর");
+        b("TAR formats have no encryption. RAR is extract-only: it is a closed format.", "TAR ফাইল এনক্রিপ্ট হয় না। RAR শুধু খোলা যায়: এটি একটি বন্ধ ফরম্যাট।");
+        b("The key lives in this phone's secure hardware. Passwords never leave the phone and are not backed up.", "চাবিটি এই ফোনের সুরক্ষিত হার্ডওয়্যারে থাকে। পাসওয়ার্ড কখনো ফোনের বাইরে যায় না, ব্যাকআপেও যায় না।");
+        b("They run one after another in the background. Locked archives try your saved passwords.", "এগুলো ব্যাকগ্রাউন্ডে একটার পর একটা চলবে। লক করা আর্কাইভে আপনার সেভ করা পাসওয়ার্ড চেষ্টা করা হবে।");
+        b("This folder", "এই ফোল্ডার");
+        b("This format is read-only. Convert it to 7z or ZIP to change files inside.", "এই ফরম্যাট শুধু পড়া যায়। ভেতরের ফাইল বদলাতে 7z বা ZIP এ রূপান্তর করুন।");
+        b("This image can't be shown", "এই ছবিটি দেখানো যাচ্ছে না");
+        b("To pack", "যা প্যাক হবে");
+        b("Touch and hold an empty spot on your home screen, tap Widgets, then drag Sinduk onto the screen. Touch and hold the Sinduk icon for quick shortcuts.", "হোম স্ক্রিনের ফাঁকা জায়গায় চেপে ধরুন, উইজেট চাপুন, তারপর সিন্দুক টেনে স্ক্রিনে আনুন। দ্রুত শর্টকাটের জন্য সিন্দুক আইকন চেপে ধরুন।");
+        b("Tried on locked archives", "লক করা আর্কাইভে চেষ্টা করা হবে");
+        b("Try saved passwords", "সেভ করা পাসওয়ার্ড চেষ্টা করুন");
+        b("Turn on Remember passwords in Settings", "সেটিংসে \"পাসওয়ার্ড মনে রাখুন\" চালু করুন");
+        b("Ultra", "আল্ট্রা");
+        b("Update archive", "আর্কাইভ আপডেট");
+        b("Updating archive", "আর্কাইভ আপডেট হচ্ছে");
+        b("Version", "সংস্করণ");
+        b("Videos", "ভিডিও");
+        b("Waiting in queue", "সারিতে অপেক্ষায়");
+        b("Website", "ওয়েবসাইট");
+        b("Western DOS", "পশ্চিমা DOS");
+        b("Where", "অবস্থান");
+        b("With hidden names the 7z level stays Normal.", "নাম লুকালে 7z লেভেল সাধারণ থাকে।");
+        b("Write", "লেখা");
+        b("Write a comment for this ZIP", "এই ZIP এর জন্য একটি মন্তব্য লিখুন");
+        b("Yes", "হ্যাঁ");
+        b("ZIP name encoding", "ZIP নামের এনকোডিং");
+        b("ZST and LZ4 pack one file. For several files use TAR.ZST or TAR.LZ4, or turn on each item to its own archive.", "ZST ও LZ4 একটি মাত্র ফাইল প্যাক করে। অনেক ফাইলের জন্য TAR.ZST বা TAR.LZ4 নিন, অথবা \"প্রতিটি আইটেম আলাদা আর্কাইভে\" চালু করুন।");
+        b("copied", "কপি হয়েছে");
+        b("lines", "লাইন");
+        b("locked", "লক করা");
+        b("multi-volume", "মাল্টি-ভলিউম");
+        b("showing the first 500", "প্রথম ৫০০টি দেখানো হচ্ছে");
+        b("solid", "সলিড");
+        b("to", "যাবে:");
+        b("Video", "ভিডিও");
+        b("Source", "সোর্স কোড");
+        b("Text", "লেখা");
+        b("App", "অ্যাপ");
+        b("File", "ফাইল");
+        b("image", "ছবি");
+        b("file", "ফাইল");
+        b("Gallery", "গ্যালারি");
+        b("Lines", "লাইন");
+        b("Name", "নাম");
+        b("Downloads folder", "ডাউনলোড ফোল্ডার");
+        b("Change", "বদলান");
+        b("Put files in a new folder", "আলাদা ফোল্ডারে রাখুন");
+        b("Share archive", "আর্কাইভ শেয়ার");
+        b("Volume size", "ভলিউমের সাইজ");
+        b("In megabytes (MB)", "মেগাবাইটে");
+        b("Download failed: ", "ডাউনলোড ব্যর্থ: ");
+        b("Opening installer…", "ইনস্টল হচ্ছে…");
+        b("You have the latest version ", "সর্বশেষ সংস্করণ চলছে ");
+        b("Couldn't check: ", "আপডেট দেখা গেল না: ");
+        b("Allow Sinduk to install apps, then tap again", "সিন্দুককে অ্যাপ ইনস্টল করার অনুমতি দিন, তারপর আবার চাপুন");
+        b("you have", "এখন");
+        b("Everything into a folder", "সব ফাইল একটি ফোল্ডারে");
+        b("free", " খালি");
+        b("used of", " ব্যবহৃত, মোট");
+        b("Just now", "এইমাত্র");
+        b("Yesterday", "গতকাল");
+        b("OK", "ঠিক আছে");
+        b("Chosen folder", "বাছাই করা ফোল্ডার");
     }
 }

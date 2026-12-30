@@ -16,7 +16,9 @@ import java.util.*;
 /** Archive browser (mockup 02): stats, search, sort, breadcrumb, multi-select, preview, share, extract. */
 final class ArchiveView implements Main.Screen {
     final Main m; final Engine.Arc a; final Engine.Src src; final String key;
-    String dir = ""; String query = ""; int sort = 0; boolean desc;
+    String dir = ""; String query = ""; int sort = 0; boolean desc; String charset;
+    /** Files handed to another app for editing: file -> {path inside archive, last modified, length}. */
+    final Map<File, Object[]> watches = new LinkedHashMap<>();
     final Set<String> sel = new LinkedHashSet<>();
     final Map<String, List<Node>> tree = new HashMap<>();
     final Map<String, Node> dirs = new HashMap<>();
@@ -67,7 +69,7 @@ final class ArchiveView implements Main.Screen {
 
     View header() {
         LinearLayout h = Ui.col(m); h.setPadding(0, Ui.topInset + Ui.dp(4), 0, 0);
-        String sub = a.format + (a.solid ? " · solid" : "") + (a.headersEncrypted || a.anyEncrypted ? " · locked" : "") + " · " + a.files + " files";
+        String sub = a.format + (a.solid ? " · " + L.t("solid") : "") + (a.headersEncrypted || a.anyEncrypted ? " · " + L.t("locked") : "") + " · " + L.f("%d files", a.files);
         h.addView(m.topBar(a.name, sub, Ui.circleBtn(m, "info", 20, 1.7f, v -> Tools.info(m, a)), Ui.circleBtn(m, "ellipsis-vertical", 20, 1.8f, v -> more())));
         // stats
         LinearLayout st = Ui.cardRow(m, 24); st.setPadding(Ui.dp(2), Ui.dp(2), Ui.dp(2), Ui.dp(2));
@@ -142,7 +144,7 @@ final class ArchiveView implements Main.Screen {
             String[] p = dir.split("/"); String acc = "";
             for (int i = 0; i < p.length; i++) { acc = acc.isEmpty() ? p[i] : acc + "/" + p[i]; crumbs.addView(Ui.icon(m, "chevron-right", 14, 1.8f, Th.tx2)); crumb(p[i], acc, i == p.length - 1); }
         }
-        selCount.setText(sel.isEmpty() ? (L.bn ? "সব নির্বাচন" : "Select all") : sel.size() + " " + L.t("selected"));
+        selCount.setText(sel.isEmpty() ? L.t("Select all") : Fmt.bnDigits(String.valueOf(sel.size())) + " " + L.t("selected"));
         updateBar();
     }
     void crumb(String t, final String path, boolean last) {
@@ -166,7 +168,7 @@ final class ArchiveView implements Main.Screen {
         bar.setPadding(Ui.dp(18), 0, Ui.dp(10), 0);
         LinearLayout tt = Ui.col(m);
         boolean any = !sel.isEmpty();
-        tt.addView(Ui.ell(Ui.t(m, any ? sel.size() + " " + L.t("items") : (L.bn ? "সব · " : "All · ") + a.files + " files", 14, 650, 0xFFFFFFFF)));
+        tt.addView(Ui.ell(Ui.t(m, any ? Fmt.bnDigits(String.valueOf(sel.size())) + " " + L.t("items") : L.t("All") + " · " + L.f("%d files", a.files), 14, 650, 0xFFFFFFFF)));
         TextView s = Ui.t(m, Engine.human(any ? selSize() : a.totalSize), 11.5f, 400, 0xFF9AA6B8); LinearLayout.LayoutParams sp = Ui.lp(Ui.W, Ui.W); sp.topMargin = Ui.dp(3); tt.addView(s, sp);
         bar.addView(tt, Ui.lpw(1));
         if (any) {
@@ -174,7 +176,7 @@ final class ArchiveView implements Main.Screen {
             barAct("eye", L.t("Preview"), one != null && (Fmt.isImage(one.name) || Fmt.isText(one.name) || one.size < 512 * 1024), v -> preview(one));
             barAct("share-2", L.t("Share"), true, v -> share());
         } else {
-            barAct("info", L.bn ? "তথ্য" : "Info", true, v -> Tools.info(m, a));
+            barAct("info", L.t("Info"), true, v -> Tools.info(m, a));
             barAct("shield-check", L.t("Test"), true, v -> Tools.startTest(m, a));
         }
         LinearLayout ex = Ui.btn(m, "arrow-down-to-line", any ? L.t("Extract") : L.t("Extract all"), 0, 46, 13.5f, v -> extract());
@@ -193,7 +195,7 @@ final class ArchiveView implements Main.Screen {
 
     void tap(Node n) {
         if (n.dir) { dir = n.path; query = ""; refresh(); list.setSelection(0); return; }
-        if (Fmt.isImage(n.name) || Fmt.isText(n.name)) { preview(n); return; }
+        if (Fmt.isImage(n.name) || Fmt.isText(n.name) || Fmt.ext(n.name).equals("apk")) { preview(n); return; }
         toggle(n);
     }
     void toggle(Node n) { if (!sel.remove(n.path)) sel.add(n.path); refresh(); }
@@ -206,24 +208,159 @@ final class ArchiveView implements Main.Screen {
         Tools.extractSheet(m, a, src, idx, query.isEmpty() && !dir.isEmpty() ? dir + "/" : "");
     }
 
+    boolean editable() { return src.file() != null && Engine.editFormat(a) != null && !a.multiVolume; }
+
     void more() {
         final Runnable[] c = new Runnable[1];
         LinearLayout b = Ui.col(m);
         b.addView(m.sheetHead(a.name, a.format + " · " + Engine.human(a.phySize), c));
+        final Node one = single();
+        final boolean ed = editable();
+        if (!sel.isEmpty()) {
+            b.addView(m.label(L.f("%d selected", sel.size())));
+            LinearLayout sc = Ui.col(m); sc.setBackground(Ui.round(Th.bg, 18));
+            if (one != null) menuRow(sc, "external-link", L.t("Open with another app"), "blue", ed ? L.t("Changes can go back into the archive") : null, () -> { c[0].run(); openWith(one); });
+            if (one != null && Fmt.ext(one.name).equals("apk")) menuRow(sc, "package", L.t("App info and install"), "green", null, () -> { c[0].run(); preview(one); });
+            if (one != null) menuRow(sc, "hash", L.t("Checksums"), "slate", "CRC32 · MD5 · SHA-1 · SHA-256", () -> { c[0].run(); checksums(one); });
+            if (ed && sel.size() == 1) menuRow(sc, "pencil", L.t("Rename"), "teal", null, () -> { c[0].run(); rename(sel.iterator().next()); });
+            if (ed) menuRow(sc, "trash-2", L.t("Delete from archive"), "red", null, () -> { c[0].run(); deleteSel(); });
+            menuRow(sc, "share-2", L.t("Share"), "green", null, () -> { c[0].run(); share(); });
+            b.addView(sc);
+            b.addView(m.label(L.t("Archive")));
+        }
         LinearLayout card = Ui.col(m); card.setBackground(Ui.round(Th.bg, 18));
-        menuRow(card, "shield-check", L.t("Test archive"), "orange", () -> { c[0].run(); Tools.startTest(m, a); });
-        menuRow(card, "refresh-cw", L.t("Convert archive"), "violet", () -> { c[0].run(); CreateSheet.convert(m, a, src); });
-        menuRow(card, "arrow-down-to-line", L.t("Extract all"), "blue", () -> { c[0].run(); Tools.extractSheet(m, a, src, null, ""); });
-        menuRow(card, "list-checks", L.bn ? "সব নির্বাচন" : "Select all", "teal", () -> { c[0].run(); selectAll(); refresh(); });
-        if (src.file() != null) menuRow(card, "share-2", L.bn ? "আর্কাইভ শেয়ার" : "Share archive", "green", () -> { c[0].run(); FileShare.send(m, Collections.singletonList(src.file())); });
-        menuRow(card, "badge-info", L.t("Archive info"), "slate", () -> { c[0].run(); Tools.info(m, a); });
-        b.addView(card, Ui.lpm(0, 14, 0, 0));
-        c[0] = m.sheet(b, false);
+        if (ed) {
+            menuRow(card, "file-plus-2", L.t("Add files"), "green", L.t("Into") + " " + (dir.isEmpty() ? "/" : dir), () -> { c[0].run(); addFiles(); });
+            menuRow(card, "folder-input", L.t("Add a folder"), "amber", null, () -> { c[0].run(); addFolder(); });
+            menuRow(card, "folder-plus", L.t("New folder"), "amber", null, () -> { c[0].run(); newFolder(); });
+        }
+        menuRow(card, "shield-check", L.t("Test archive"), "orange", null, () -> { c[0].run(); Tools.startTest(m, a); });
+        menuRow(card, "refresh-cw", L.t("Convert archive"), "violet", null, () -> { c[0].run(); CreateSheet.convert(m, a, src); });
+        menuRow(card, "arrow-down-to-line", L.t("Extract all"), "blue", null, () -> { c[0].run(); Tools.extractSheet(m, a, src, null, ""); });
+        menuRow(card, "list-checks", L.t("Select all"), "teal", null, () -> { c[0].run(); selectAll(); refresh(); });
+        if (a.format.equals("ZIP") && src.file() != null && !a.multiVolume) menuRow(card, "message-square-text", L.t("Archive comment"), "slate", a.comment == null || a.comment.trim().isEmpty() ? L.t("None yet") : a.comment.trim().split("\n")[0], () -> { c[0].run(); Tools.commentSheet(m, this); });
+        if (a.format.equals("ZIP")) menuRow(card, "languages", L.t("File name encoding"), "purple", Tools.charsetLabel(charset == null ? "auto" : charset) + (a.nameCharset != null ? " → " + a.nameCharset : ""), () -> { c[0].run(); Tools.encodingSheet(m, charset == null ? "auto" : charset, cs -> reopen(cs)); });
+        if (src.file() != null) menuRow(card, "bandage", L.t("Repair archive"), "rust", L.t("Save every readable file"), () -> { c[0].run(); Tools.repair(m, src.file()); });
+        if (src.file() != null) menuRow(card, "share-2", L.t("Share archive"), "green", null, () -> { c[0].run(); FileShare.send(m, Collections.singletonList(src.file())); });
+        menuRow(card, "badge-info", L.t("Archive info"), "slate", null, () -> { c[0].run(); Tools.info(m, a); });
+        b.addView(card, Ui.lpm(0, sel.isEmpty() ? 14 : 0, 0, 0));
+        if (!ed && src.file() != null && Engine.editFormat(a) == null) {
+            TextView n = Ui.t(m, L.t("This format is read-only. Convert it to 7z or ZIP to change files inside."), 11.5f, 400, Th.tx3); n.setLineSpacing(Ui.dp(2), 1);
+            b.addView(n, Ui.lpm(4, 10, 4, 0));
+        }
+        c[0] = m.sheet(b, true);
     }
-    void menuRow(LinearLayout card, String icon, String label, String tone, Runnable r) {
+    void reopen(String cs) { m.openArchive(src.file() == null ? Uri.parse(key) : null, src.file(), a.password(), cs, dir); }
+
+    // ------------------------------------------------------------ edit inside the archive
+    void edit(List<Engine.Edit> ops) {
+        withPassword(() -> Tools.startEdit(m, src.file(), a.password(), charset, ops, dir));
+    }
+    String target(String name) { return dir.isEmpty() ? name : dir + "/" + name; }
+    void addFiles() {
+        m.pickAny(us -> {
+            List<Engine.Item> items = new ArrayList<>();
+            for (Uri u : us) {
+                File f = Store.fileFor(m, u);
+                if (f != null && f.canRead()) { Engine.collect(f, dir, items); continue; }
+                final Uri uu = u; String n = Store.name(m, u);
+                items.add(new Engine.Item(target(n), false, Math.max(0, Store.size(m, u)), Store.mtime(m, u), () -> m.getContentResolver().openInputStream(uu), null));
+            }
+            if (!items.isEmpty()) confirmAdd(items);
+        });
+    }
+    void addFolder() {
+        m.pickTree(u -> {
+            File f = Tools.treeToFile(m, u);
+            if (f == null) { m.message(L.t("All files access"), L.t("Adding a folder needs All files access."), L.t("Allow"), m::requestAllFiles); return; }
+            List<Engine.Item> items = new ArrayList<>(); Engine.collect(f, dir, items); confirmAdd(items);
+        });
+    }
+    void confirmAdd(List<Engine.Item> items) {
+        long size = 0; int n = 0; Set<String> exist = new HashSet<>(); for (Engine.Entry e : a.entries) exist.add(e.path);
+        int replace = 0; for (Engine.Item i : items) { if (!i.dir) { size += i.size; n++; } if (!i.dir && exist.contains(i.path)) replace++; }
+        String body = L.f("%d files", n) + " · " + Engine.human(size) + " → " + a.name + (dir.isEmpty() ? "" : " › " + dir.replace("/", " › "))
+                + (replace > 0 ? "\n" + L.f("%d files with the same name will be replaced.", replace) : "");
+        m.confirm(L.t("Add to archive"), body, L.t("Add"), false, () -> edit(Collections.singletonList(Engine.Edit.add(items))));
+    }
+    void newFolder() {
+        m.prompt(L.t("New folder"), a.name + (dir.isEmpty() ? "" : " › " + dir.replace("/", " › ")), "folder-plus", "", L.t("Create"), name -> {
+            if (name.contains("/") || dirs.containsKey(target(name))) { Ui.toast(m, L.t("A file or folder with this name already exists")); return; }
+            edit(Collections.singletonList(Engine.Edit.mkdir(target(name))));
+        });
+    }
+    void rename(final String path) {
+        int s = path.lastIndexOf('/'); String old = s < 0 ? path : path.substring(s + 1);
+        m.prompt(L.t("Rename"), path, "pencil", old, L.t("Rename"), name -> {
+            if (name.equals(old)) return;
+            if (name.contains("/")) { Ui.toast(m, L.t("Names can't contain /")); return; }
+            sel.clear();
+            edit(Collections.singletonList(Engine.Edit.rename(path, name)));
+        });
+    }
+    void deleteSel() {
+        final List<String> ps = new ArrayList<>(sel);
+        int[] idx = a.expand(ps); int files = 0; for (int i : idx) { Engine.Entry e = a.byIndex(i); if (e != null && !e.dir) files++; }
+        m.confirm(L.t("Delete from archive"), L.f("%d files will be removed from %s. This can't be undone.", files, a.name), L.t("Delete"), true, () -> {
+            List<Engine.Edit> ops = new ArrayList<>(); for (String p : ps) ops.add(Engine.Edit.delete(p));
+            sel.clear(); edit(ops);
+        });
+    }
+
+    // ------------------------------------------------------------ open with another app, then update the archive
+    void openWith(final Node n) {
+        withPassword(() -> {
+            final View loading = m.loadingOverlay();
+            new Thread(() -> {
+                try {
+                    File d = new File(new File(m.getCacheDir(), "edit"), String.valueOf(System.currentTimeMillis())); d.mkdirs();
+                    File f = new File(d, n.name);
+                    synchronized (a) { try (OutputStream o = new BufferedOutputStream(new FileOutputStream(f))) { a.extractTo(n.e, o, null); } }
+                    final boolean ed = editable();
+                    m.ui.post(() -> {
+                        m.root.removeView(loading);
+                        if (ed) watches.put(f, new Object[]{n.path, f.lastModified(), f.length()});
+                        m.openWith(f, ed);
+                    });
+                } catch (Engine.NeedPassword e) {
+                    m.ui.post(() -> { m.root.removeView(loading); a.setPassword(null); m.askPassword(L.t("This archive is locked"), a.name, true, pw -> { a.setPassword(pw); openWith(n); }); });
+                } catch (Throwable e) { m.ui.post(() -> { m.root.removeView(loading); m.message(L.t("Failed"), String.valueOf(e.getMessage()), L.t("OK"), null); }); }
+            }).start();
+        });
+    }
+    @Override public void resumed() {
+        for (final Map.Entry<File, Object[]> w : new ArrayList<>(watches.entrySet())) {
+            final File f = w.getKey(); final Object[] v = w.getValue();
+            if (!f.isFile()) { watches.remove(f); continue; }
+            if (f.lastModified() == (Long) v[1] && f.length() == (Long) v[2]) continue;
+            v[1] = f.lastModified(); v[2] = f.length();
+            final String path = (String) v[0];
+            m.confirm(L.t("File changed"), L.f("%s was changed in another app. Put the new version into the archive?", f.getName()), L.t("Update archive"), false, () -> {
+                watches.remove(f);
+                edit(Collections.singletonList(Engine.Edit.add(Collections.singletonList(new Engine.Item(path, false, f.length(), f.lastModified(), () -> new FileInputStream(f), f)))));
+            });
+            return;
+        }
+    }
+    void checksums(final Node n) {
+        withPassword(() -> {
+            final File d = new File(m.getCacheDir(), "hash"); 
+            Tools.checksums(m, n.name, n.size, () -> {
+                deleteTree(d); d.mkdirs(); File f = new File(d, n.name);
+                synchronized (a) { try (OutputStream o = new BufferedOutputStream(new FileOutputStream(f))) { a.extractTo(n.e, o, null); } }
+                return new FileInputStream(f);
+            });
+        });
+    }
+
+    void menuRow(LinearLayout card, String icon, String label, String tone, Runnable r) { menuRow(card, icon, label, tone, null, r); }
+    void menuRow(LinearLayout card, String icon, String label, String tone, String sub, Runnable r) {
         LinearLayout row = Ui.row(m); row.setPadding(Ui.dp(14), Ui.dp(11), Ui.dp(14), Ui.dp(11));
         int[] t = Th.tone(tone); row.addView(Ui.tile(m, icon, 36, 12, t[0], t[1], 18, 1.8f));
-        TextView tv = Ui.t(m, label, 14, 560, Th.tx); LinearLayout.LayoutParams p = Ui.lpw(1); p.leftMargin = Ui.dp(13); row.addView(tv, p);
+        LinearLayout tt = Ui.col(m); tt.setPadding(Ui.dp(13), 0, Ui.dp(8), 0);
+        tt.addView(Ui.t(m, label, 14, 560, Th.tx));
+        if (sub != null) { TextView st = Ui.ell(Ui.t(m, sub, 11.5f, 400, Th.tx2)); LinearLayout.LayoutParams sp = Ui.lp(Ui.W, Ui.W); sp.topMargin = Ui.dp(3); tt.addView(st, sp); }
+        row.addView(tt, Ui.lpw(1));
         row.addView(Ui.icon(m, "chevron-right", 18, 1.8f, Th.tx3));
         if (card.getChildCount() > 0) card.addView(HomeTab.divider(m));
         card.addView(row); Ui.click(row, 0, v -> r.run());
@@ -254,7 +391,7 @@ final class ArchiveView implements Main.Screen {
                     File dir = new File(m.getCacheDir(), "preview"); deleteTree(dir); dir.mkdirs();
                     File f = new File(dir, n.name);
                     synchronized (a) { try (OutputStream o = new BufferedOutputStream(new FileOutputStream(f))) { a.extractTo(n.e, o, null); } }
-                    m.ui.post(() -> { m.root.removeView(loading); PreviewView.show(m, f); });
+                    m.ui.post(() -> { m.root.removeView(loading); if (Fmt.ext(f.getName()).equals("apk")) Viewers.apk(m, f, null); else Viewers.show(m, f); });
                 } catch (Engine.NeedPassword e) {
                     m.ui.post(() -> { m.root.removeView(loading); a.setPassword(null); m.askPassword(L.t("This archive is locked"), a.name, true, pw -> { a.setPassword(pw); preview(n); }); });
                 } catch (Throwable e) { m.ui.post(() -> { m.root.removeView(loading); m.message(L.t("Failed"), String.valueOf(e.getMessage()), "OK", null); }); }
@@ -279,7 +416,7 @@ final class ArchiveView implements Main.Screen {
             }).start();
         });
     }
-    static void deleteTree(File f) { File[] k = f.listFiles(); if (k != null) for (File c : k) deleteTree(c); f.delete(); }
+    static void deleteTree(File f) { Engine.deleteTree(f); }
 
     @Override public void closed() { a.close(); }
     @Override public boolean back() { return up(); }
@@ -291,7 +428,7 @@ final class ArchiveView implements Main.Screen {
         public long getItemId(int p) { return p; }
         public View getView(int pos, View cv, ViewGroup parent) {
             if (shown.isEmpty()) {
-                TextView t = Ui.t(m, query.isEmpty() ? L.t("Empty folder") : (L.bn ? "কিছু পাওয়া যায়নি" : "Nothing found"), 13, 500, Th.tx2);
+                TextView t = Ui.t(m, query.isEmpty() ? L.t("Empty folder") : L.t("Nothing found"), 13, 500, Th.tx2);
                 t.setGravity(Gravity.CENTER); t.setPadding(0, Ui.dp(28), 0, Ui.dp(28)); t.setBackground(Ui.card(24)); return t;
             }
             final Node n = shown.get(pos);
@@ -347,11 +484,11 @@ final class ArchiveView implements Main.Screen {
             String subt;
             if (n.dir) subt = L.t("Folder") + " · " + n.count + " " + L.t(n.count == 1 ? "item" : "items");
             else if (!query.isEmpty()) { int i = n.path.lastIndexOf('/'); subt = i < 0 ? "/" : n.path.substring(0, i); }
-            else if (n.locked) subt = "Locked · AES-256";
+            else if (n.locked) subt = L.t("Locked") + " · AES";
             else subt = k[2] + (n.mtime > 0 ? " · " + Fmt.date(n.mtime) : "");
             Ui.setText(sub, subt, 400);
             size.setText(Engine.human(n.size));
-            if (!n.dir && n.packed > 0 && n.size > 0) { ratio.setText(Math.round(n.packed * 100.0 / n.size) + "% ratio"); ratio.setVisibility(View.VISIBLE); }
+            if (!n.dir && n.packed > 0 && n.size > 0) { Ui.setText(ratio, L.f("%d%% ratio", Math.round(n.packed * 100.0 / n.size)), 400); ratio.setVisibility(View.VISIBLE); }
             else if (!n.dir && n.locked) { ratio.setText("—"); ratio.setVisibility(View.VISIBLE); }
             else ratio.setVisibility(View.INVISIBLE);
             if (n.dir) ratio.setVisibility(View.GONE);

@@ -28,7 +28,8 @@ Copyright (c) .NET Foundation and Contributors — MIT License — https://githu
 
 ## Sinduk for Android (android/)
 - **7-Zip-JBinding-4Android 16.02-2.01** (net.sf.sevenzipjbinding, Android build by omicronapps) — LGPL 2.1 with the unRAR restriction; contains 7-Zip by Igor Pavlov. Used to read RAR/RAR5/7z/ZIP/ISO… and to write 7z.
-- **Apache Commons Compress 1.24.0** — Apache License 2.0 (TAR, TAR.GZ, TAR.BZ2, TAR.XZ).
+- **Apache Commons Compress 1.24.0** — Apache License 2.0 (TAR family, LZ4 frames, ZIP name re-decoding and ZIP salvage in Repair).
+- **zstd-jni 1.5.6-3** (com.github.luben, contains Zstandard by Meta) — BSD 2-Clause License (ZST and TAR.ZST).
 - **XZ for Java 1.10** — public domain / 0BSD.
 - **zip4j 2.11.5** — Apache License 2.0 (ZIP with AES-256).
 - **Lucide icons** — ISC License. **Inter** and **Tiro Bangla** fonts — SIL Open Font License 1.1.

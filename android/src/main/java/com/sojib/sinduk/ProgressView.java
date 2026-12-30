@@ -35,7 +35,7 @@ final class ProgressView implements Main.Screen {
         rf.addView(c, new FrameLayout.LayoutParams(Ui.M, Ui.M));
         LinearLayout.LayoutParams rp = Ui.lp(Ui.dp(170), Ui.dp(170)); rp.gravity = Gravity.CENTER_HORIZONTAL; card.addView(rf, rp);
         name = Ui.ell(Ui.t(m, j.title, 16, 650, Th.tx)); name.setGravity(Gravity.CENTER); card.addView(name, Ui.lpm(0, 14, 0, 0));
-        where = Ui.ell(Ui.t(m, (j.type == Job.TEST ? "" : (L.bn ? "যাবে: " : "to ")) + (j.where == null ? "" : j.where), 12.5f, 400, Th.tx2)); where.setGravity(Gravity.CENTER); card.addView(where, Ui.lpm(0, 5, 0, 0));
+        where = Ui.ell(Ui.t(m, (j.type == Job.TEST || j.type == Job.DELETE || j.type == Job.EDIT ? "" : L.t("to") + " ") + (j.where == null ? "" : j.where), 12.5f, 400, Th.tx2)); where.setGravity(Gravity.CENTER); card.addView(where, Ui.lpm(0, 5, 0, 0));
         LinearLayout st = Ui.row(m); st.setBackground(Ui.round(Th.bg, 18)); st.setPadding(Ui.dp(4), Ui.dp(12), Ui.dp(4), Ui.dp(12));
         speed = kv(st, L.t("Speed")); st.addView(Ui.vline(m, 30)); remain = kv(st, L.t("Remaining")); st.addView(Ui.vline(m, 30)); elapsed = kv(st, L.t("Elapsed"));
         card.addView(st, Ui.lpm(0, 16, 0, 0));
@@ -65,7 +65,7 @@ final class ProgressView implements Main.Screen {
         ring.set(f);
         pct.setText(String.valueOf(Math.round(f * 100)));
         int done = Math.min(j.filesDone, j.filesTotal);
-        files.setText(j.filesTotal > 0 ? done + (L.bn ? " / " : " of ") + j.filesTotal + " files" : Engine.human(j.done));
+        files.setText(j.filesTotal > 0 ? L.f("%d of %d files", done, j.filesTotal) : Engine.human(j.done)); Ui.font(files, 400);
         long sp = j.speed(); speed.setText(sp > 0 ? Engine.human(sp) + "/s" : "—");
         long r = j.remainingMs(); remain.setText(j.finished() ? "0:00" : r >= 0 ? Fmt.clock(r) : "—");
         elapsed.setText(Fmt.clock(j.elapsedMs()));
@@ -97,7 +97,7 @@ final class ProgressView implements Main.Screen {
         buttons.removeAllViews();
         if (!j.finished()) {
             boolean paused = j.state == Job.PAUSED;
-            title.setText(paused ? (L.bn ? "থামানো আছে" : "Paused") : j.verb()); Ui.font(title, 650);
+            title.setText(paused ? L.t("Paused") : j.state == Job.QUEUED ? L.t("Waiting in queue") : j.verb()); Ui.font(title, 650);
             LinearLayout p = Ui.btn(m, paused ? "play" : "pause", L.t(paused ? "Resume" : "Pause"), 1, 44, 14, v -> { j.pause(j.state != Job.PAUSED); JobService.fire(); lastState = -1; update(); });
             buttons.addView(p, new LinearLayout.LayoutParams(0, Ui.dp(44), 1));
             LinearLayout c = Ui.btn(m, "x", L.t("Cancel"), 2, 44, 14, v -> j.cancelNow());
@@ -107,11 +107,11 @@ final class ProgressView implements Main.Screen {
         boolean ok = j.state == Job.DONE;
         ring.color2 = ok ? (Th.dark ? 0xFF5BC883 : 0xFF16A34A) : j.state == Job.CANCELLED ? Th.tx3 : 0xFFDC2626;
         ring.set(1); pct.setText(ok ? "100" : String.valueOf(Math.round(j.fraction() * 100)));
-        String head = ok ? (j.type == Job.TEST ? (L.bn ? "কোনো সমস্যা নেই" : "No errors found") : L.t("Done")) : L.t(j.state == Job.CANCELLED ? "Cancelled" : "Failed");
+        String head = ok ? (j.type == Job.TEST ? L.t("No errors found") : L.t("Done")) : L.t(j.state == Job.CANCELLED ? "Cancelled" : "Failed");
         title.setText(head); Ui.font(title, 650);
         sub.setText(ok && j.result != null ? resultLine() : j.state == Job.CANCELLED ? "" : L.t("Failed")); Ui.font(sub, 400);
-        if (j.error != null && !ok) { err.setText(j.error); err.setVisibility(View.VISIBLE); }
-        if (ok && j.outDir != null && j.type != Job.TEST) {
+        if (j.error != null && !ok) { Ui.setText(err, L.err(j.error), 500); err.setVisibility(View.VISIBLE); }
+        if (ok && j.outDir != null && j.type != Job.TEST && j.type != Job.EDIT) {
             LinearLayout o = Ui.btn(m, "folder-open", L.t("Open folder"), 1, 44, 14, v -> openFolder());
             buttons.addView(o, new LinearLayout.LayoutParams(0, Ui.dp(44), 1));
         }
@@ -120,9 +120,15 @@ final class ProgressView implements Main.Screen {
     }
     String resultLine() {
         Engine.Result r = j.result;
-        if (j.type == Job.TEST) return r.ok + " files OK";
-        if (j.type == Job.EXTRACT) return r.ok + " files" + (r.skipped > 0 ? " · " + r.skipped + " skipped" : "") + " · " + Engine.human(r.bytes);
-        return (r.outputs.size() > 1 ? r.outputs.size() + " volumes · " : "") + Engine.human(r.bytes);
+        switch (j.type) {
+            case Job.TEST: return L.f("%d files OK", r.ok);
+            case Job.EXTRACT: return L.f("%d files", r.ok) + (r.skipped > 0 ? " · " + L.f("%d skipped", r.skipped) : "") + " · " + Engine.human(r.bytes);
+            case Job.REPAIR: return L.f("%d files saved", r.ok) + (j.repairFailed > 0 ? " · " + L.f("%d damaged", j.repairFailed) : "");
+            case Job.COPY: case Job.MOVE: return L.f("%d files", r.ok) + (r.skipped > 0 ? " · " + L.f("%d skipped", r.skipped) : "") + " · " + Engine.human(r.bytes);
+            case Job.DELETE: return L.f("%d files", r.ok);
+            case Job.EDIT: return j.title + " · " + Engine.human(r.bytes);
+            default: return (r.outputs.size() > 1 ? L.f("%d volumes", r.outputs.size()) + " · " : "") + Engine.human(r.bytes);
+        }
     }
     void openFolder() {
         File d = j.outDir; if (d == null) return;

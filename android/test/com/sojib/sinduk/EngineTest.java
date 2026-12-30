@@ -58,6 +58,7 @@ public class EngineTest {
 
     @Test public void roundTripAllFormats() throws Exception {
         for (String f : Engine.FORMATS) {
+            if (Engine.singleStream(f)) continue;
             for (int level : new int[]{0, 5, 9}) {
                 File a = make(f, null, false, 0, level);
                 try (Engine.Arc arc = Engine.Arc.open(new Engine.FileSrc(a), null)) {

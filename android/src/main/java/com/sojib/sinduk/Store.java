@@ -46,7 +46,7 @@ final class Store {
     }
     static String pretty(Context c, String base) {
         if (base.startsWith("content:")) {
-            try { String id = DocumentsContract.getTreeDocumentId(Uri.parse(base)); int i = id.indexOf(':'); String p = i >= 0 ? id.substring(i + 1) : id; return p.isEmpty() ? "Storage" : p.replace("/", " › "); } catch (Exception e) { return "Chosen folder"; }
+            try { String id = DocumentsContract.getTreeDocumentId(Uri.parse(base)); int i = id.indexOf(':'); String p = i >= 0 ? id.substring(i + 1) : id; return p.isEmpty() ? L.t("Storage") : p.replace("/", " › "); } catch (Exception e) { return L.t("Chosen folder"); }
         }
         String r = root().getAbsolutePath();
         String p = base.startsWith(r) ? base.substring(r.length()) : base;

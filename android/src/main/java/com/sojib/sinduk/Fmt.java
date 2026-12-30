@@ -29,16 +29,16 @@ final class Fmt {
     /** {icon, tone, kind label} for a file name. */
     static String[] kind(String n, boolean dir, boolean locked) {
         if (dir) return new String[]{"folder", "amber", L.t("Folder")};
-        if (locked) return new String[]{"file", "slate", "Locked"};
-        if (isImage(n)) return new String[]{"image", "pink", ext(n).toUpperCase(Locale.ROOT) + " image"};
-        if (isVideo(n)) return new String[]{"file-video", "purple", "Video"};
-        if (isAudio(n)) return new String[]{"file-music", "rust", "Audio"};
-        if (isCode(n)) return new String[]{"file-code", "teal", "Source"};
-        if (isText(n)) return new String[]{"file-text", "blue", "Text"};
-        if (Engine.isArchiveName(n)) return new String[]{"file-archive", "violet", "Archive"};
-        if (ext(n).equals("apk")) return new String[]{"package", "green", "App"};
+        if (locked) return new String[]{"file", "slate", L.t("Locked")};
+        if (isImage(n)) return new String[]{"image", "pink", ext(n).toUpperCase(Locale.ROOT) + " " + L.t("image")};
+        if (isVideo(n)) return new String[]{"file-video", "purple", L.t("Video")};
+        if (isAudio(n)) return new String[]{"file-music", "rust", L.t("Audio")};
+        if (isCode(n)) return new String[]{"file-code", "teal", L.t("Source")};
+        if (isText(n)) return new String[]{"file-text", "blue", L.t("Text")};
+        if (Engine.isArchiveName(n)) return new String[]{"file-archive", "violet", L.t("Archive")};
+        if (ext(n).equals("apk")) return new String[]{"package", "green", L.t("App")};
         if (ext(n).equals("pdf")) return new String[]{"file-text", "red", "PDF"};
-        return new String[]{"file", "slate", ext(n).isEmpty() ? "File" : ext(n).toUpperCase(Locale.ROOT) + " file"};
+        return new String[]{"file", "slate", ext(n).isEmpty() ? L.t("File") : ext(n).toUpperCase(Locale.ROOT) + " " + L.t("file")};
     }
 
     static String archiveTone(String fmt) {

@@ -49,6 +49,10 @@ public class FileShare extends ContentProvider {
     @Override public String getType(Uri u) { File f = file(u); return f == null ? null : mime(f.getName()); }
     @Override public ParcelFileDescriptor openFile(Uri u, String mode) throws FileNotFoundException {
         File f = file(u); if (f == null || !f.isFile()) throw new FileNotFoundException(String.valueOf(u));
+        // files opened for editing from inside an archive may be written back by the other app
+        boolean editable = false;
+        try { editable = f.getCanonicalPath().startsWith(new File(getContext().getCacheDir(), "edit").getCanonicalPath() + File.separator); } catch (java.io.IOException ignore) {}
+        if (editable && mode != null && mode.contains("w")) return ParcelFileDescriptor.open(f, ParcelFileDescriptor.parseMode(mode));
         return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
     }
     @Override public Cursor query(Uri u, String[] proj, String sel, String[] args, String sort) {

@@ -10,7 +10,10 @@ android_resource_apk=$B/base.apk
 android_merged_assets=$H/src/main/assets
 android_custom_package=com.sojib.sinduk
 P
-LIBS=$D/sevenzipjbinding-16.02-2.01.jar:$D/sevenzipjbinding-all-platforms-16.02-2.01.jar:$D/commons-compress-1.24.0.jar:$D/xz-1.10.jar:$D/zip4j-2.11.5.jar
+LIBS=$D/sevenzipjbinding-16.02-2.01.jar:$D/sevenzipjbinding-all-platforms-16.02-2.01.jar:$D/commons-compress-1.24.0.jar:$D/xz-1.10.jar:$D/zip4j-2.11.5.jar:$D/zstd-jni-1.5.6-3.jar
 CP=$(cat $R/cp2.txt | tr '\n' ':')$B/cls:$LIBS:$T/res
 $J/javac -nowarn -encoding UTF-8 -cp $CP:$A/plat/android-34/android.jar -d $T/cls $H/robo/com/sojib/sinduk/*.java
-cd $T && qemu-x86_64 -L /usr/x86_64-linux-gnu $R/jdk64/bin/java -Xmx3g -Drobolectric.offline=true -Drobolectric.dependency.dir=$R/dep -Dshots=${SHOTS:-$H/build/shots} -Dfile.encoding=UTF-8 -cp $CP:$T/cls org.junit.runner.JUnitCore com.sojib.sinduk.UiTest
+RUN() { M=$1; qemu-x86_64 -L /usr/x86_64-linux-gnu $R/jdk64/bin/java -Xmx2g -Djava.io.tmpdir=$H/build/tmp -Drobolectric.offline=true -Drobolectric.dependency.dir=$R/dep -Dshots=${SHOTS:-$H/build/shots} -Dapk=$(ls $B/Sinduk-Android-v*.apk | head -1) -Dfile.encoding=UTF-8 -cp $CP:$T/cls com.sojib.sinduk.Only com.sojib.sinduk.UiTest $M; }
+mkdir -p $H/build/tmp; cd $T
+for M in ${METHODS:-screens jobs jobsV11 v11Light v11Dark v11Bangla}; do echo "== $M"; RUN $M || FAILED="$FAILED $M"; done
+echo "robo done; failed:${FAILED:- none}"

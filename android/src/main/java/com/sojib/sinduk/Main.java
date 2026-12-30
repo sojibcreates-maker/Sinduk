@@ -20,7 +20,7 @@ import java.util.List;
 
 /** Single activity: five tabs, full-screen overlays (archive, progress, developer...) and bottom sheets. */
 public class Main extends Activity {
-    static final int REQ_PICK_FILES = 1, REQ_PICK_ARCHIVE = 2, REQ_TREE = 3, REQ_PERM = 4, REQ_ALLFILES = 5, REQ_PICK_FOLDER_FILES = 6;
+    static final int REQ_PICK_FILES = 1, REQ_PICK_ARCHIVE = 2, REQ_TREE = 3, REQ_PERM = 4, REQ_ALLFILES = 5, REQ_PICK_FOLDER_FILES = 6, REQ_PICK_ANY = 7;
     final Handler ui = new Handler(Looper.getMainLooper());
     /** Screenshot tests turn these off: no animations, fixed insets. */
     static boolean anim = true, lockInsets = false;
@@ -38,6 +38,7 @@ public class Main extends Activity {
     BrowseTab browse;
     java.util.function.Consumer<Uri> archivePicked; // tool waiting for an archive
     java.util.function.Consumer<Uri> treePicked;
+    java.util.function.Consumer<List<Uri>> anyPicked;
     Runnable jobListener = this::onJobChange;
 
     @Override protected void onCreate(Bundle b) {
@@ -51,6 +52,7 @@ public class Main extends Activity {
         JobService.listeners.add(jobListener);
         handle(getIntent());
         ui.postDelayed(() -> Updater.autoCheck(this), 1500);
+        ui.postDelayed(() -> { try { Widget.shortcuts(this); Widget.refresh(this); } catch (Throwable ignore) {} }, 800);
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != 0 && !Store.prefs(this).getBoolean("askedNotif", false)) {
             Store.prefs(this).edit().putBoolean("askedNotif", true).apply();
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9);
@@ -63,7 +65,11 @@ public class Main extends Activity {
         if (was != Th.dark) rebuild(); else refreshTab();
     }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); handle(i); }
-    @Override protected void onResume() { super.onResume(); if (stack.isEmpty() && (tab == 0 || tab == 1 || tab == 4)) refreshTab(); }
+    @Override protected void onResume() {
+        super.onResume();
+        if (stack.isEmpty() && (tab == 0 || tab == 1 || tab == 4)) refreshTab();
+        if (!stack.isEmpty()) { Object t = stack.get(stack.size() - 1).getTag(); if (t instanceof Screen) ((Screen) t).resumed(); }
+    }
 
     void systemBars() {
         int f = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
@@ -106,7 +112,7 @@ public class Main extends Activity {
         for (View v : keep) { Object t = v.getTag(); if (t instanceof Screen) push(((Screen) t).build(), (Screen) t); }
     }
     /** A full-screen overlay that can rebuild itself. */
-    interface Screen { View build(); default void closed() {} default boolean back() { return false; } }
+    interface Screen { View build(); default void closed() {} default boolean back() { return false; } default void resumed() {} }
 
     // ------------------------------------------------------------ nav
     static final String[] NAV_ICONS = {"house", "folder-open", "file-plus-2", "wrench", "settings"};
@@ -251,6 +257,18 @@ public class Main extends Activity {
         r.addView(x);
         return r;
     }
+    /** Row of a menu card: tinted tile, title, optional subtitle, chevron. */
+    static void menuRow(Main m, LinearLayout card, String icon, String label, String tone, String sub, Runnable r) {
+        LinearLayout row = Ui.row(m); row.setPadding(Ui.dp(14), Ui.dp(11), Ui.dp(14), Ui.dp(11));
+        int[] t = Th.tone(tone); row.addView(Ui.tile(m, icon, 36, 12, t[0], t[1], 18, 1.8f));
+        LinearLayout tt = Ui.col(m); tt.setPadding(Ui.dp(13), 0, Ui.dp(8), 0);
+        tt.addView(Ui.t(m, label, 14, 560, Th.tx));
+        if (sub != null) { TextView st = Ui.ell(Ui.t(m, sub, 11.5f, 400, Th.tx2)); LinearLayout.LayoutParams sp = Ui.lp(Ui.W, Ui.W); sp.topMargin = Ui.dp(3); tt.addView(st, sp); }
+        row.addView(tt, Ui.lpw(1));
+        row.addView(Ui.icon(m, "chevron-right", 18, 1.8f, Th.tx3));
+        if (card.getChildCount() > 0) card.addView(HomeTab.divider(m));
+        card.addView(row); Ui.click(row, 0, v -> r.run());
+    }
     TextView label(String s) { TextView l = Ui.t(this, s, 12, 600, Th.tx2); l.setPadding(Ui.dp(2), Ui.dp(12), Ui.dp(2), Ui.dp(7)); return l; }
 
     /** Simple message sheet with one or two buttons. */
@@ -258,9 +276,42 @@ public class Main extends Activity {
         final Runnable[] c = new Runnable[1];
         LinearLayout b = Ui.col(this);
         b.addView(sheetHead(title, null, c));
-        TextView t = Ui.t(this, body, 14, 400, Th.tx2); t.setLineSpacing(Ui.dp(3), 1); t.setPadding(0, Ui.dp(12), 0, Ui.dp(16)); b.addView(t);
+        TextView t = Ui.t(this, L.err(body), 14, 400, Th.tx2); t.setLineSpacing(Ui.dp(3), 1); t.setPadding(0, Ui.dp(12), 0, Ui.dp(16)); b.addView(t);
         b.addView(Ui.btn(this, null, ok, 0, 48, 15, v -> { c[0].run(); if (onOk != null) onOk.run(); }), Ui.lpm(0, 0, 0, 0));
         c[0] = sheet(b, false);
+    }
+
+    /** Sheet asking to confirm an action (danger = red button). */
+    void confirm(String title, String body, String ok, boolean danger, Runnable onOk) {
+        final Runnable[] c = new Runnable[1];
+        LinearLayout b = Ui.col(this);
+        b.addView(sheetHead(title, null, c));
+        TextView t = Ui.t(this, body, 14, 400, Th.tx2); t.setLineSpacing(Ui.dp(3), 1); t.setPadding(0, Ui.dp(12), 0, Ui.dp(16)); b.addView(t);
+        LinearLayout r = Ui.row(this);
+        r.addView(Ui.btn(this, null, L.t("Cancel"), 1, 48, 15, v -> c[0].run()), new LinearLayout.LayoutParams(0, Ui.dp(48), 1));
+        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(0, Ui.dp(48), 1); op.leftMargin = Ui.dp(10);
+        r.addView(Ui.btn(this, danger ? "trash-2" : null, ok, danger ? 2 : 0, 48, 15, v -> { c[0].run(); onOk.run(); }), op);
+        b.addView(r);
+        c[0] = sheet(b, false);
+    }
+
+    /** Sheet with one text field (rename, new folder...). */
+    void prompt(String title, String sub, String icon, String value, String ok, java.util.function.Consumer<String> done) {
+        final Runnable[] c = new Runnable[1];
+        LinearLayout b = Ui.col(this);
+        b.addView(sheetHead(title, sub, c));
+        LinearLayout f = Ui.fieldBox(this);
+        f.addView(Ui.icon(this, icon, 19, 1.7f, Th.acc));
+        final EditText e = Ui.field(this, "", false); e.setText(value == null ? "" : value);
+        LinearLayout.LayoutParams ep = Ui.lpw(1); ep.leftMargin = Ui.dp(10); f.addView(e, ep);
+        b.addView(f, Ui.lpm(0, 14, 0, 0));
+        Runnable go = () -> { String v = e.getText().toString().trim(); if (v.isEmpty()) return; c[0].run(); done.accept(v); };
+        b.addView(Ui.btn(this, "check", ok, 0, 50, 15, v -> go.run()), Ui.lpm(0, 16, 0, 0));
+        e.setOnEditorActionListener((v, a, ev) -> { go.run(); return true; });
+        c[0] = sheet(b, false);
+        e.requestFocus();
+        if (value != null) { int dot = value.lastIndexOf('.'); e.setSelection(0, dot > 0 ? dot : value.length()); }
+        ui.postDelayed(() -> ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(e, 0), 250);
     }
 
     /** Password sheet. */
@@ -311,6 +362,10 @@ public class Main extends Activity {
                 if (us.size() == 1 && Engine.isArchiveName(Store.name(this, us.get(0)))) { ui.post(() -> openArchive(us.get(0), null)); return; }
                 clearPicked(); addUris(us); ui.post(() -> { showTab(2); CreateSheet.show(this, null); });
             }
+        } else if (Widget.A_EXTRACT.equals(a)) { ui.post(() -> { closeAll(); pickArchive(u -> Tools.extractWhole(this, u, null)); });
+        } else if (Widget.A_COMPRESS.equals(a)) { ui.post(() -> { closeAll(); showTab(2); pickFiles(); });
+        } else if (Widget.A_BROWSE.equals(a)) { ui.post(() -> { closeAll(); showTab(1); });
+        } else if (Widget.A_SEARCH.equals(a)) { ui.post(() -> { closeAll(); SearchView.show(this, null, SearchView.T_ARCHIVES); });
         } else if ("show-job".equals(a)) {
             int id = i.getIntExtra("job", -1);
             for (Job j : JobService.history) if (j.id == id) { ui.post(() -> ProgressView.show(this, j)); break; }
@@ -327,7 +382,7 @@ public class Main extends Activity {
             final Uri uu = u; String n = Store.name(this, u);
             picked.add(new Engine.Item(n, false, Math.max(0, Store.size(this, u)), Store.mtime(this, u), () -> getContentResolver().openInputStream(uu), null));
             pickedUris.add(u);
-            String from = u.getAuthority() != null && u.getAuthority().contains("media") ? "Gallery" : "Files";
+            String from = u.getAuthority() != null && u.getAuthority().contains("media") ? L.t("Gallery") : L.t("Files");
             if (!pickedFrom.contains(from)) pickedFrom.add(from);
         }
     }
@@ -335,7 +390,7 @@ public class Main extends Activity {
         for (File x : pickedFiles) if (x.equals(f)) return;
         pickedFiles.add(f);
         Engine.collect(f, "", picked);
-        String from = f.getParentFile() == null ? "Storage" : f.getParentFile().getName();
+        String from = f.getParentFile() == null ? L.t("Storage") : f.getParentFile().getName();
         if (!pickedFrom.contains(from)) pickedFrom.add(from);
     }
     long pickedSize() { long s = 0; for (Engine.Item i : picked) if (!i.dir) s += i.size; return s; }
@@ -344,16 +399,22 @@ public class Main extends Activity {
     // ------------------------------------------------------------ pickers + permissions
     void pickFiles() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        try { startActivityForResult(i, REQ_PICK_FILES); } catch (Exception e) { Ui.toast(this, "No file picker found"); }
+        try { startActivityForResult(i, REQ_PICK_FILES); } catch (Exception e) { Ui.toast(this, L.t("No file picker found")); }
+    }
+    /** System picker for any files (several), handed to the callback. */
+    void pickAny(java.util.function.Consumer<List<Uri>> then) {
+        anyPicked = then;
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try { startActivityForResult(i, REQ_PICK_ANY); } catch (Exception e) { Ui.toast(this, L.t("No file picker found")); }
     }
     void pickArchive(java.util.function.Consumer<Uri> then) {
         archivePicked = then;
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-        try { startActivityForResult(i, REQ_PICK_ARCHIVE); } catch (Exception e) { Ui.toast(this, "No file picker found"); }
+        try { startActivityForResult(i, REQ_PICK_ARCHIVE); } catch (Exception e) { Ui.toast(this, L.t("No file picker found")); }
     }
     void pickTree(java.util.function.Consumer<Uri> then) {
         treePicked = then;
-        try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_TREE); } catch (Exception e) { Ui.toast(this, "No folder picker found"); }
+        try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_TREE); } catch (Exception e) { Ui.toast(this, L.t("No folder picker found")); }
     }
     void requestAllFiles() {
         if (Build.VERSION.SDK_INT >= 30) {
@@ -376,6 +437,11 @@ public class Main extends Activity {
             addUris(us);
             if (tab != 2) showTab(2); else refreshTab();
             CreateSheet.show(this, null);
+        } else if (req == REQ_PICK_ANY) {
+            List<Uri> us = new ArrayList<>();
+            if (data.getClipData() != null) for (int k = 0; k < data.getClipData().getItemCount(); k++) us.add(data.getClipData().getItemAt(k).getUri());
+            else if (data.getData() != null) us.add(data.getData());
+            if (!us.isEmpty() && anyPicked != null) { java.util.function.Consumer<List<Uri>> c = anyPicked; anyPicked = null; c.accept(us); }
         } else if (req == REQ_PICK_ARCHIVE && data.getData() != null) {
             Uri u = data.getData();
             try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignore) {}
@@ -392,23 +458,50 @@ public class Main extends Activity {
     /** Opens an archive from a uri (or file) on a worker thread, asks for a password when needed. */
     void openArchive(Uri u, String pw) { openArchive(u, null, pw); }
     void openArchive(File f, String pw) { openArchive(null, f, pw); }
-    void openArchive(final Uri u, final File f, final String pw) {
+    void openArchive(final Uri u, final File f, final String pw) { openArchive(u, f, pw, null, null); }
+    /**
+     * Opens an archive on a worker thread. Locked archives first try the saved passwords, then ask.
+     * charset: ZIP name encoding (null = the Settings default). dirAfter: folder to show (after an edit).
+     */
+    void openArchive(final Uri u, final File f, final String pw, final String charset, final String dirAfter) {
         final String key = f != null ? f.getAbsolutePath() : u.toString();
+        final String cs = charset != null ? charset : Store.prefs(this).getString("nameCharset", "auto");
         final View loading = loadingOverlay();
         new Thread(() -> {
+            Engine.Src src = null;
             try {
-                Engine.Src src = f != null ? new Engine.FileSrc(f) : Store.src(this, u);
-                Engine.Arc a = Engine.Arc.open(src, pw);
+                src = f != null ? new Engine.FileSrc(f) : Store.src(this, u);
+                String use = pw;
+                Engine.Arc a;
+                try { a = Engine.Arc.open(src, use, cs); }
+                catch (Engine.NeedPassword np) {
+                    String found = pw == null ? Vault.tryAll(this, src, cs) : null;
+                    if (found == null) throw np;
+                    use = found; a = Engine.Arc.open(src, use, cs);
+                }
+                if (a.anyEncrypted && !a.headersEncrypted && use == null) {
+                    String found = Vault.tryAll(this, src, cs); if (found != null) a.setPassword(found);
+                }
+                if (pw != null) Vault.remember(this, pw);
+                final Engine.Src fs = src; final Engine.Arc fa = a;
                 ui.post(() -> {
                     root.removeView(loading);
-                    Store.addRecent(this, key, a);
-                    ArchiveView av = new ArchiveView(this, a, src, key);
-                    push(av.build(), av);
+                    Store.addRecent(this, key, fa);
+                    ArchiveView av = new ArchiveView(this, fa, fs, key);
+                    av.charset = cs;
+                    if (dirAfter != null && av.dirs.containsKey(dirAfter)) av.dir = dirAfter;
+                    if (dirAfter != null && !stack.isEmpty() && stack.get(stack.size() - 1).getTag() instanceof ArchiveView) replaceTop(av.build(), av); else push(av.build(), av);
                 });
             } catch (Engine.NeedPassword e) {
-                ui.post(() -> { root.removeView(loading); askPassword(L.t("This archive is locked"), f != null ? f.getName() : Store.name(this, u), e.wrong, p -> openArchive(u, f, p)); });
+                ui.post(() -> { root.removeView(loading); askPassword(L.t("This archive is locked"), f != null ? f.getName() : Store.name(this, u), e.wrong, p -> openArchive(u, f, p, charset, dirAfter)); });
             } catch (final Throwable e) {
-                ui.post(() -> { root.removeView(loading); message(L.t("Failed"), e.getMessage() == null ? e.toString() : e.getMessage(), "OK", null); });
+                final File file = f != null ? f : (src != null ? src.file() : null);
+                ui.post(() -> {
+                    root.removeView(loading);
+                    String msg = L.err(e.getMessage() == null ? e.toString() : e.getMessage());
+                    if (file != null && Engine.isArchiveName(file.getName())) confirm(L.t("Failed"), msg + "\n\n" + L.t("Repair can save the readable files of a damaged archive."), L.t("Repair"), false, () -> Tools.repair(this, file));
+                    else message(L.t("Failed"), msg, L.t("OK"), null);
+                });
             }
         }, "open").start();
     }
@@ -427,6 +520,24 @@ public class Main extends Activity {
 
     void onJobChange() {
         if (stack.isEmpty() && tab == 0) refreshTab();
+    }
+
+    /** Opens a storage file: folders and archives in Sinduk, images / text / APKs in the built-in viewers, the rest in another app. */
+    void openFile(File f) {
+        String n = f.getName();
+        if (f.isDirectory()) { if (browse == null) browse = new BrowseTab(this); closeAll(); browse.dir = f; showTab(1); return; }
+        if (Fmt.ext(n).equals("apk")) { Viewers.apk(this, f, null); return; }
+        if (Engine.isArchiveName(n)) { openArchive(f, null); return; }
+        if (Fmt.isImage(n)) { Viewers.image(this, f); return; }
+        if (Fmt.isText(n) || (f.length() < (1 << 20) && Viewers.looksText(f))) { Viewers.text(this, f); return; }
+        openWith(f, false);
+    }
+    /** Hands a file to another app (ACTION_VIEW). write = the app may change it. */
+    void openWith(File f, boolean write) {
+        Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(FileShare.uri(f), FileShare.mime(f.getName()))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | (write ? Intent.FLAG_GRANT_WRITE_URI_PERMISSION : 0));
+        try { startActivity(Intent.createChooser(i, L.t("Open with")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | (write ? Intent.FLAG_GRANT_WRITE_URI_PERMISSION : 0))); }
+        catch (Exception e) { Ui.toast(this, L.t("No app can open this file")); }
     }
 
     void openUrl(String url) {

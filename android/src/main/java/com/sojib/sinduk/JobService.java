@@ -68,7 +68,7 @@ public class JobService extends Service {
     }
     static String describe(Engine.Result r) {
         if (r.wrongPassword) return L.t("Wrong password");
-        StringBuilder sb = new StringBuilder(r.failed + " file(s) failed");
+        StringBuilder sb = new StringBuilder(L.f("%d file(s) failed", r.failed));
         for (int i = 0; i < Math.min(3, r.failedNames.size()); i++) sb.append("\n").append(r.failedNames.get(i));
         return sb.toString();
     }
@@ -91,6 +91,7 @@ public class JobService extends Service {
         h.removeCallbacks(tick); h.post(tick);
         return START_NOT_STICKY;
     }
+    static int queued() { synchronized (queue) { return queue.size(); } }
     static Job peek() { synchronized (queue) { return queue.peek(); } }
     @Override public void onDestroy() { h.removeCallbacks(tick); super.onDestroy(); }
 
@@ -109,12 +110,13 @@ public class JobService extends Service {
     Notification build(Job j) {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this);
         b.setSmallIcon(R.drawable.ic_stat).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setContentIntent(openApp(j)).setColor(0xFF0B67D0);
-        if (j == null) return b.setContentTitle("Sinduk").setContentText("Starting…").build();
+        if (j == null) return b.setContentTitle(L.bn ? "সিন্দুক" : "Sinduk").setContentText(L.t("Starting…")).build();
         int pct = Math.round(j.fraction() * 100);
-        String sub = j.state == Job.PAUSED ? L.t("Pause") + "d" : j.verb();
+        String sub = j.state == Job.PAUSED ? L.t("Paused") : j.verb();
         long rem = j.remainingMs();
         String text = Engine.human(j.done) + " / " + Engine.human(j.total) + (rem >= 0 && j.state == Job.RUNNING ? " · " + Fmt.left(rem) : "");
-        b.setContentTitle(j.title).setContentText(text).setSubText(sub + " · " + pct + "%").setProgress(100, pct, j.total <= 0);
+        int q = queued();
+        b.setContentTitle(j.title).setContentText(text).setSubText(sub + " · " + pct + "%" + (q > 0 ? " · " + L.f("%d waiting", q) : "")).setProgress(100, pct, j.total <= 0);
         b.addAction(new Notification.Action.Builder(null, L.t(j.state == Job.PAUSED ? "Resume" : "Pause"), act("pause")).build());
         b.addAction(new Notification.Action.Builder(null, L.t("Cancel"), act("cancel")).build());
         return b.build();

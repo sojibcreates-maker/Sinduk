@@ -114,7 +114,7 @@ final class HomeTab {
         row.addView(Ui.tile(m, "file-archive", 42, 14, t[0], t[1], 20, 1.7f));
         LinearLayout tt = Ui.col(m); tt.setPadding(Ui.dp(13), 0, Ui.dp(8), 0);
         tt.addView(Ui.ell(Ui.t(m, r.name, 14, 560, Th.tx)));
-        String meta = Engine.human(r.size) + " · " + r.files + " files" + (r.locked ? " · locked" : "");
+        String meta = Engine.human(r.size) + " · " + L.f("%d files", r.files) + (r.locked ? " · " + L.t("locked") : "");
         TextView s = Ui.ell(Ui.t(m, meta, 12, 400, Th.tx2)); LinearLayout.LayoutParams sp = Ui.lp(Ui.W, Ui.W); sp.topMargin = Ui.dp(3); tt.addView(s, sp);
         row.addView(tt, Ui.lpw(1));
         LinearLayout right = Ui.col(m); right.setGravity(Gravity.END);

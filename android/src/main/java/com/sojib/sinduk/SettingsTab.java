@@ -21,11 +21,11 @@ final class SettingsTab {
         TextView tl = Ui.t(m, L.t("Theme"), 14, 600, Th.tx); LinearLayout.LayoutParams tlp = Ui.lp(Ui.W, Ui.W); tlp.leftMargin = Ui.dp(10); tr.addView(tl, tlp);
         c.addView(tr);
         c.addView(Ui.seg(m, new String[]{L.t("Light"), L.t("Dark"), L.t("System")}, new String[]{"sun", "moon", "smartphone"}, p.getInt("theme", 0), i -> {
-            p.edit().putInt("theme", i).apply(); Th.apply(m); m.rebuild();
+            p.edit().putInt("theme", i).apply(); Th.apply(m); m.rebuild(); try { Widget.refresh(m); } catch (Throwable ignore) {}
         }), Ui.lpm(0, 10, 0, 0));
         LinearLayout lr = Ui.row(m); lr.addView(Ui.icon(m, "languages", 18, 1.8f, Th.acc));
         TextView ll = Ui.t(m, L.t("Language"), 14, 600, Th.tx); LinearLayout.LayoutParams llp = Ui.lpw(1); llp.leftMargin = Ui.dp(10); lr.addView(ll, llp);
-        lr.addView(Ui.seg(m, new String[]{"English", "বাংলা"}, null, L.bn ? 1 : 0, i -> { p.edit().putString("lang", i == 1 ? "bn" : "en").apply(); L.apply(m); m.rebuild(); }), Ui.lp(Ui.dp(170), Ui.W));
+        lr.addView(Ui.seg(m, new String[]{"English", "বাংলা"}, null, L.bn ? 1 : 0, i -> { p.edit().putString("lang", i == 1 ? "bn" : "en").apply(); L.apply(m); m.rebuild(); try { Widget.refresh(m); Widget.shortcuts(m); } catch (Throwable ignore) {} }), Ui.lp(Ui.dp(170), Ui.W));
         c.addView(lr, Ui.lpm(0, 14, 0, 0));
         b.addView(c);
 
@@ -43,11 +43,29 @@ final class SettingsTab {
         si(m, f, "bell", L.t("Progress notification"), L.t("Work continues in background"), n, "blue", null);
         final Ui.Toggle r = new Ui.Toggle(m, p.getBoolean("recentsOn", true)); r.onChange = () -> { p.edit().putBoolean("recentsOn", r.on).apply(); if (!r.on) Store.saveRecents(m, new java.util.ArrayList<>()); };
         si(m, f, "history", L.t("Remember recent archives"), null, r, "blue", null);
+        final Ui.Toggle hid = new Ui.Toggle(m, p.getBoolean("showHidden", false)); hid.onChange = () -> p.edit().putBoolean("showHidden", hid.on).apply();
+        si(m, f, "eye-off", L.t("Show hidden files"), L.t("Names that start with a dot"), hid, "blue", null);
+        si(m, f, "languages", L.t("ZIP name encoding"), Tools.charsetLabel(p.getString("nameCharset", "auto")), chev(m), "blue", v -> Tools.encodingSheet(m, p.getString("nameCharset", "auto"), cs -> { p.edit().putString("nameCharset", cs).apply(); m.refreshTab(); }));
         b.addView(f);
+
+        b.addView(HomeTab.section(m, L.t("Passwords"), null, null));
+        LinearLayout pw = Ui.cardCol(m, 24);
+        final Ui.Toggle rem = new Ui.Toggle(m, Vault.on(m)); rem.onChange = () -> p.edit().putBoolean("pwRemember", rem.on).apply();
+        si(m, pw, "key-round", L.t("Remember passwords"), L.t("Encrypted with the Android Keystore"), rem, "blue", null);
+        final Ui.Toggle au = new Ui.Toggle(m, Vault.auto(m)); au.onChange = () -> p.edit().putBoolean("pwAuto", au.on).apply();
+        si(m, pw, "lock-open", L.t("Try saved passwords"), L.t("On every locked archive, before asking"), au, "blue", null);
+        int saved = Vault.list(m).size();
+        si(m, pw, "list", L.t("Saved passwords"), saved == 0 ? L.t("None yet") : L.f("%d saved", saved), chev(m), "blue", v -> PasswordsView.show(m));
+        b.addView(pw);
+
+        b.addView(HomeTab.section(m, L.t("Shortcuts"), null, null));
+        LinearLayout sc = Ui.cardCol(m, 24);
+        si(m, sc, "layers", L.t("Home screen widget"), L.t("Extract, Compress, Files and Find in one tap"), chev(m), "blue", v -> m.message(L.t("Home screen widget"), L.t("Touch and hold an empty spot on your home screen, tap Widgets, then drag Sinduk onto the screen. Touch and hold the Sinduk icon for quick shortcuts."), L.t("OK"), null));
+        b.addView(sc);
 
         b.addView(HomeTab.section(m, L.t("About"), null, null));
         LinearLayout a = Ui.cardCol(m, 24);
-        si(m, a, "refresh-cw", L.t("Check for updates"), updateLine != null ? updateLine : "Version " + BuildInfo.VERSION + " · " + L.t("up to date"), chev(m), "okgreen", v -> Updater.manual(m));
+        si(m, a, "refresh-cw", L.t("Check for updates"), updateLine != null ? updateLine : L.t("Version") + " " + BuildInfo.VERSION + " · " + L.t("up to date"), chev(m), "okgreen", v -> Updater.manual(m));
         si(m, a, "user", L.t("Developer"), "Md Sojib Hossain · " + L.t("links & support"), chev(m), "purple", v -> DevView.show(m));
         b.addView(a);
         return m.page(b, true);
@@ -87,23 +105,23 @@ final class DevView implements Main.Screen {
         av.setBackground(Ui.grad(0xFFFFFFFF, 0xFFDCE9FF, 31, android.graphics.drawable.GradientDrawable.Orientation.TL_BR));
         hr.addView(av, Ui.lp(Ui.dp(62), Ui.dp(62)));
         LinearLayout ht = Ui.col(m); ht.setPadding(Ui.dp(14), 0, 0, 0);
-        TextView nm = Ui.t(m, "Md Sojib Hossain", 19, 700, 0xFFFFFFFF); Ui.ls(nm, -0.2f, 19); ht.addView(nm);
+        TextView nm = Ui.t(m, L.bn ? "মো. সজীব হোসেন" : "Md Sojib Hossain", 19, 700, 0xFFFFFFFF); Ui.ls(nm, -0.2f, 19); ht.addView(nm);
         TextView mk = Ui.t(m, L.t("Maker of Sinduk"), 12.5f, 400, 0xD9FFFFFF); LinearLayout.LayoutParams mp = Ui.lp(Ui.W, Ui.W); mp.topMargin = Ui.dp(4); ht.addView(mk, mp);
         hr.addView(ht, Ui.lpw(1)); hero.addView(hr);
         LinearLayout bd = Ui.row(m);
-        bd.addView(Ui.badge(m, "Sinduk for Android " + BuildInfo.VERSION, 0x2EFFFFFF, 0xFFFFFFFF, 11, 9, 5, 7));
-        TextView b2 = Ui.badge(m, "Open source · MIT", 0x2EFFFFFF, 0xFFFFFFFF, 11, 9, 5, 7); LinearLayout.LayoutParams b2p = Ui.lp(Ui.W, Ui.W); b2p.leftMargin = Ui.dp(8); bd.addView(b2, b2p);
+        bd.addView(Ui.badge(m, L.t("Sinduk for Android") + " " + BuildInfo.VERSION, 0x2EFFFFFF, 0xFFFFFFFF, 11, 9, 5, 7));
+        TextView b2 = Ui.badge(m, L.t("Open source · MIT"), 0x2EFFFFFF, 0xFFFFFFFF, 11, 9, 5, 7); LinearLayout.LayoutParams b2p = Ui.lp(Ui.W, Ui.W); b2p.leftMargin = Ui.dp(8); bd.addView(b2, b2p);
         hero.addView(bd, Ui.lpm(0, 16, 0, 0));
         b.addView(hero, Ui.lpm(0, 14, 0, 0));
 
         b.addView(HomeTab.section(m, L.t("Find me"), null, null));
         String[][] links = {
             {"facebook", "Facebook", "hossain.sojibs", "fb", "https://facebook.com/hossain.sojibs"},
-            {"github", "GitHub", L.bn ? "প্রজেক্ট ও কোড" : "Projects & code", "ink", "https://github.com/sojibcreates-maker"},
-            {"globe", L.bn ? "ওয়েবসাইট" : "Website", "sojib.is-a.dev", "teal", "https://sojib.is-a.dev"},
-            {"mail", L.bn ? "ইমেইল" : "Email", L.t("Write to me"), "rust", "mailto:sojibnothing3a@gmail.com?subject=Sinduk%20for%20Android"},
-            {"bug", L.t("Report a bug"), L.bn ? "GitHub ইস্যু" : "GitHub issues", "red", REPO + "/issues/new?labels=android&title=%5BAndroid%5D%20"},
-            {"star", L.t("Rate Sinduk"), L.bn ? "GitHub এ স্টার দিন" : "Star on GitHub", "gold", REPO},
+            {"github", "GitHub", L.t("Projects & code"), "ink", "https://github.com/sojibcreates-maker"},
+            {"globe", L.t("Website"), "sojib.is-a.dev", "teal", "https://sojib.is-a.dev"},
+            {"mail", L.t("Email"), L.t("Write to me"), "rust", "mailto:sojibnothing3a@gmail.com?subject=Sinduk%20for%20Android"},
+            {"bug", L.t("Report a bug"), L.t("GitHub issues"), "red", REPO + "/issues/new?labels=android&title=%5BAndroid%5D%20"},
+            {"star", L.t("Rate Sinduk"), L.t("Star on GitHub"), "gold", REPO},
         };
         b.addView(grid(links));
         b.addView(HomeTab.section(m, L.t("Support Sinduk"), null, null));
@@ -115,13 +133,13 @@ final class DevView implements Main.Screen {
         LinearLayout v = Ui.cardRow(m, 24); v.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
         int[] g = Th.tone("okgreen"); v.addView(Ui.tile(m, "refresh-cw", 36, 12, g[0], g[1], 18, 1.8f));
         LinearLayout vt = Ui.col(m); vt.setPadding(Ui.dp(12), 0, Ui.dp(8), 0);
-        vt.addView(Ui.t(m, "Version " + BuildInfo.VERSION, 14, 600, Th.tx));
+        vt.addView(Ui.t(m, L.t("Version") + " " + BuildInfo.VERSION, 14, 600, Th.tx));
         TextView vs = Ui.t(m, L.t("7-Zip engine inside"), 12, 400, Th.tx2); LinearLayout.LayoutParams vsp = Ui.lp(Ui.W, Ui.W); vsp.topMargin = Ui.dp(3); vt.addView(vs, vsp);
         v.addView(vt, Ui.lpw(1));
         TextView cu = Ui.badge(m, L.t("Check updates"), Th.accs, Th.acc, 11.5f, 10, 6, 7); Ui.ls(cu, 0, 11.5f); v.addView(cu);
         Ui.click(cu, 7, x -> Updater.manual(m));
         b.addView(v, Ui.lpm(0, 12, 0, 0));
-        TextView lic = Ui.t(m, "7-Zip-JBinding (LGPL, 7-Zip by Igor Pavlov; unRAR restriction applies), Apache Commons Compress, XZ for Java, zip4j (Apache 2.0). Icons: Lucide (ISC). Fonts: Inter, Tiro Bangla (OFL).", 11, 400, Th.tx3);
+        TextView lic = Ui.t(m, L.t("7-Zip-JBinding (LGPL, 7-Zip by Igor Pavlov; unRAR restriction applies), Apache Commons Compress, XZ for Java, zip4j (Apache 2.0), zstd-jni (BSD). Icons: Lucide (ISC). Fonts: Inter, Tiro Bangla (OFL)."), 11, 400, Th.tx3);
         lic.setLineSpacing(Ui.dp(2), 1); b.addView(lic, Ui.lpm(6, 14, 6, 0));
         return m.page(b, false);
     }
@@ -156,5 +174,47 @@ final class DevView implements Main.Screen {
         d.addView(tt, Ui.lpw(1));
         Ui.click(d, 22, v -> m.openUrl(url));
         return d;
+    }
+}
+
+/** Saved passwords (Settings › Passwords). */
+final class PasswordsView implements Main.Screen {
+    final Main m; final java.util.Set<String> shown = new java.util.HashSet<>();
+    PasswordsView(Main m) { this.m = m; }
+    static void show(Main m) { PasswordsView v = new PasswordsView(m); m.push(v.build(), v); }
+    public View build() {
+        LinearLayout b = Ui.col(m);
+        java.util.List<String> l = Vault.list(m);
+        TextView clear = Ui.t(m, L.t("Delete all"), 13, 650, 0xFFC62828);
+        Ui.click(clear, 8, v -> m.confirm(L.t("Delete all passwords?"), L.t("Saved passwords will be removed from this phone."), L.t("Delete"), true, () -> { Vault.clear(m); m.replaceTop(build(), this); }));
+        LinearLayout top = m.topBar(L.t("Saved passwords"), L.t("Encrypted with the Android Keystore"));
+        if (!l.isEmpty()) top.addView(clear);
+        b.addView(top);
+        LinearLayout c = Ui.cardCol(m, 24); c.setPadding(0, Ui.dp(2), 0, Ui.dp(2));
+        for (final String pw : l) {
+            if (c.getChildCount() > 0) c.addView(HomeTab.divider(m));
+            LinearLayout r = Ui.row(m); r.setPadding(Ui.dp(14), Ui.dp(11), Ui.dp(10), Ui.dp(11));
+            int[] t = Th.tone("violet"); r.addView(Ui.tile(m, "key-round", 38, 13, t[0], t[1], 19, 1.7f));
+            boolean vis = shown.contains(pw);
+            StringBuilder mask = new StringBuilder(); for (int i = 0; i < Math.min(12, pw.length()); i++) mask.append('•');
+            TextView tv = Ui.ell(Ui.t(m, vis ? pw : mask.toString(), 14, 560, Th.tx)); LinearLayout.LayoutParams tp = Ui.lpw(1); tp.leftMargin = Ui.dp(13); r.addView(tv, tp);
+            FrameLayout eye = Ui.tile(m, vis ? "eye-off" : "eye", 36, 18, 0, Th.tx2, 18, 1.8f); eye.setBackground(null);
+            Ui.click(eye, 18, v -> { if (!shown.remove(pw)) shown.add(pw); m.replaceTop(build(), this); }); r.addView(eye);
+            FrameLayout x = Ui.tile(m, "trash-2", 36, 18, 0, 0xFFC62828, 18, 1.8f); x.setBackground(null);
+            Ui.click(x, 18, v -> { Vault.remove(m, pw); m.replaceTop(build(), this); }); r.addView(x);
+            c.addView(r);
+        }
+        if (l.isEmpty()) {
+            LinearLayout e = Ui.col(m); e.setGravity(Gravity.CENTER_HORIZONTAL); e.setPadding(Ui.dp(20), Ui.dp(26), Ui.dp(20), Ui.dp(26));
+            int[] tn = Th.tone("violet"); e.addView(Ui.tile(m, "key-round", 52, 18, tn[0], tn[1], 26, 1.7f));
+            e.addView(Ui.t(m, L.t("No saved passwords"), 15, 600, Th.tx), Ui.lpm(0, 12, 0, 0));
+            TextView es = Ui.t(m, Vault.on(m) ? L.t("Passwords that open an archive are saved here") : L.t("Turn on Remember passwords in Settings"), 12.5f, 400, Th.tx2); es.setGravity(Gravity.CENTER); e.addView(es, Ui.lpm(0, 5, 0, 0));
+            c.addView(e);
+        }
+        b.addView(c, Ui.lpm(0, 14, 0, 0));
+        b.addView(Ui.btn(m, "plus", L.t("Add a password"), 1, 48, 14.5f, v -> m.prompt(L.t("Add a password"), L.t("Tried on locked archives"), "key-round", "", L.t("Save"), pw -> { Vault.add(m, pw); m.replaceTop(build(), this); })), Ui.lpm(0, 14, 0, 0));
+        TextView note = Ui.t(m, L.t("The key lives in this phone's secure hardware. Passwords never leave the phone and are not backed up."), 12, 400, Th.tx2);
+        note.setLineSpacing(Ui.dp(2), 1); b.addView(note, Ui.lpm(6, 14, 6, 0));
+        return m.page(b, false);
     }
 }

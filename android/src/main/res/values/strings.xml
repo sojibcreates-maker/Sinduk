@@ -1,2 +1,2 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><string name="app">Sinduk</string></resources>
+<resources><string name="app">Sinduk</string><string name="widget_desc">Extract, compress, browse and find in one tap</string></resources>

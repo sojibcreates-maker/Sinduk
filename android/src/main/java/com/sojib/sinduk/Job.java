@@ -6,7 +6,7 @@ import java.util.List;
 
 /** One extract / create / test / convert operation and its live progress. */
 final class Job {
-    static final int EXTRACT = 0, CREATE = 1, TEST = 2, CONVERT = 3;
+    static final int EXTRACT = 0, CREATE = 1, TEST = 2, CONVERT = 3, EDIT = 4, COPY = 5, MOVE = 6, DELETE = 7, REPAIR = 8;
     static final int RUNNING = 0, PAUSED = 1, DONE = 2, FAILED = 3, CANCELLED = 4, QUEUED = 5;
 
     interface Body { Engine.Result run(Job j) throws Exception; }
@@ -15,6 +15,7 @@ final class Job {
     volatile long total, done, start, pausedAt, pausedTotal, end;
     volatile int filesTotal, filesDone, state = QUEUED;
     volatile boolean cancel;
+    volatile int repairFailed;
     volatile String message, error;
     Engine.Result result;
     final List<String[]> planned = new ArrayList<>(); // {path, size}
@@ -24,7 +25,22 @@ final class Job {
 
     Job(int type, String title, String where) { this.type = type; this.title = title; this.where = where; }
 
-    String verb() { return L.t(type == EXTRACT ? "Extracting" : type == CREATE ? "Compressing" : type == TEST ? "Testing" : "Converting"); }
+    String verb() {
+        switch (type) {
+            case EXTRACT: return L.t("Extracting"); case CREATE: return L.t("Compressing"); case TEST: return L.t("Testing"); case CONVERT: return L.t("Converting");
+            case EDIT: return L.t("Updating archive"); case COPY: return L.t("Copying"); case MOVE: return L.t("Moving"); case DELETE: return L.t("Deleting"); default: return L.t("Repairing");
+        }
+    }
+    String icon() {
+        switch (type) {
+            case EXTRACT: return "arrow-down-to-line"; case CREATE: return "archive"; case TEST: return "shield-check"; case CONVERT: return "refresh-cw";
+            case EDIT: return "file-pen"; case COPY: return "copy"; case MOVE: return "scissors"; case DELETE: return "trash-2"; default: return "bandage";
+        }
+    }
+    String tone() {
+        if (state == FAILED) return "red";
+        switch (type) { case EXTRACT: return "blue"; case CREATE: return "green"; case TEST: return "orange"; case CONVERT: return "violet"; case EDIT: return "teal"; case DELETE: return "red"; case REPAIR: return "rust"; default: return "amber"; }
+    }
 
     boolean finished() { return state == DONE || state == FAILED || state == CANCELLED; }
 
