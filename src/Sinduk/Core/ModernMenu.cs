@@ -108,9 +108,14 @@ public static class ModernMenu
         var c = ShippedCert();
         if (c == null) { LastError = "The menu certificate (sinduk-shell.cer) is missing."; return false; }
         if (CertTrusted()) return true;
+        // .NET store API instead of the Cert: drive (that provider fails to load when PSModulePath comes from PowerShell 7)
         var script = $@"$ErrorActionPreference = 'Stop'
-Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object {{ $_.Subject -eq {Q(Publisher)} -and $_.Thumbprint -ne {Q(c.Thumbprint)} }} | Remove-Item
-Import-Certificate -FilePath {Q(CerPath)} -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null";
+$s = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPeople', 'LocalMachine')
+$s.Open('ReadWrite')
+foreach ($old in @($s.Certificates)) {{ if ($old.Subject -eq {Q(Publisher)} -and $old.Thumbprint -ne {Q(c.Thumbprint)}) {{ $s.Remove($old) }} }}
+$s.Add((New-Object System.Security.Cryptography.X509Certificates.X509Certificate2({Q(CerPath)})))
+$s.Close()
+'trusted'";
         var rc = PowerShell(script, elevate: true, out var output);
         Log($"trust certificate {c.Thumbprint}: exit {rc} {output}");
         if (rc == 1223) { LastError = "Administrator permission was declined, so Windows 11's top-level menu was not added (the classic menu still works)."; return false; }
@@ -166,7 +171,11 @@ if (Get-AppxPackage -Name {Q(PackageName)}) {{ 'still registered' }} else {{ 're
                 catch { any = false; }
                 if (any)
                 {
-                    var del = $@"Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object {{ $_.Subject -eq {Q(Publisher)} }} | Remove-Item";
+                    var del = $@"$s = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPeople', 'LocalMachine')
+$s.Open('ReadWrite')
+foreach ($c in @($s.Certificates)) {{ if ($c.Subject -eq {Q(Publisher)}) {{ $s.Remove($c) }} }}
+$s.Close()
+'removed'";
                     var rc2 = PowerShell(del, elevate: true, out var o2);
                     Log($"remove certificate: exit {rc2} {o2}");
                 }
@@ -223,7 +232,10 @@ if (Get-AppxPackage -Name {Q(PackageName)}) {{ 'still registered' }} else {{ 're
     static int PowerShell(string script, bool elevate, out string output)
     {
         var outFile = Path.Combine(Path.GetTempPath(), "sinduk-ps-" + Guid.NewGuid().ToString("N") + ".txt");
+        // Windows PowerShell 5.1 with its own module path (a PowerShell 7 PSModulePath inherited from the parent breaks Appx/Security modules)
         var wrapped = $@"$ProgressPreference = 'SilentlyContinue'
+$env:PSModulePath = [Environment]::GetFolderPath('MyDocuments') + '\WindowsPowerShell\Modules;' + $env:ProgramFiles + '\WindowsPowerShell\Modules;' + $env:SystemRoot + '\System32\WindowsPowerShell\v1.0\Modules'
+Import-Module Appx -ErrorAction SilentlyContinue
 try {{ & {{ {script} }} *>&1 | Out-File -FilePath {Q(outFile)} -Encoding utf8; exit 0 }}
 catch {{ ($_ | Out-String) | Out-File -FilePath {Q(outFile)} -Encoding utf8 -Append; exit 1 }}";
         var enc = Convert.ToBase64String(Encoding.Unicode.GetBytes(wrapped));
@@ -235,7 +247,8 @@ catch {{ ($_ | Out-String) | Out-File -FilePath {Q(outFile)} -Encoding utf8 -App
             WindowStyle = ProcessWindowStyle.Hidden,
             UseShellExecute = false,
         };
-        if (elevate && !IsElevated()) { psi.UseShellExecute = true; psi.Verb = "runas"; }
+        if (elevate && !IsElevated()) { psi.UseShellExecute = true; psi.Verb = "runas"; } // (environment cannot be set with ShellExecute)
+        else psi.Environment.Remove("PSModulePath");
         try
         {
             using var p = Process.Start(psi)!;
