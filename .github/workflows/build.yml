@@ -230,7 +230,7 @@ jobs:
         if: always()
         with:
           name: screenshots-explorer
-          path: screenshots/90-*.png
+          path: screenshots/9*.png
           if-no-files-found: ignore
 
       - name: Portable mode toggle (Settings "Add to Explorer menu" code path, per user)
